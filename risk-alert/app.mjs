@@ -1,8 +1,10 @@
 import {SOURCE, validateLibrary, createIndex, search} from './search.mjs?v=2';
 import {extract, stopOcr} from './extract.mjs?v=2';
-import {localHealth, readLocalLibrary} from './local-reader.mjs?v=3';
+import {LOCAL_READER, localHealth, readLocalLibrary} from './local-reader.mjs?v=4';
+import {privateIPv4} from './network.mjs?v=4';
 
 const $ = id => document.getElementById(id);
+$('local-app-link').href = LOCAL_READER + '/app/';
 let library = null, index = null, documents = [], selected = 0;
 let results = [], shown = 0, view = 'history', report = '', parsing = false, generation = 0, libraryVersion = 0;
 let libraryConnection = 'import', localPending = null;
@@ -49,14 +51,14 @@ function loadLibrary(data, connection = 'import') {
   library = validated; index = createIndex(library.records); libraryConnection = connection;
   $('library-dot').classList.add('ready');
   const local = connection === 'local';
-  status('library-status', local ? `本机钉钉已连接 · ${library.records.length} 条问题 · ${new Date(library.fetchedAt).toLocaleTimeString('zh-CN')} 读取` : `测试BUG记录 · ${library.records.length} 条历史问题 · 快照 ${new Date(library.fetchedAt).toLocaleDateString('zh-CN')}`);
+  status('library-status', local ? `钉钉读取服务已连接 · ${library.records.length} 条问题 · ${new Date(library.fetchedAt).toLocaleTimeString('zh-CN')} 读取` : `测试BUG记录 · ${library.records.length} 条历史问题 · 快照 ${new Date(library.fetchedAt).toLocaleDateString('zh-CN')}`);
   $('library-open').textContent = '重新连接'; $('refresh-library').hidden = !local; $('local-fallback').hidden = local;
   $('coverage').textContent = `${library.coverage || '覆盖范围未声明'}。读取时间：${new Date(library.fetchedAt).toLocaleString('zh-CN')}。` + (local ? '通过本机 MCP 读取，最多缓存 1 分钟；刷新问题库可立即重新读取。' : '当前是手动导入的快照。');
   settings(false); invalidate();
   if (documents.length && !parsing) match();
 }
 function unsetLibrary() {
-  library = index = null; invalidate();
+  library = index = null; invalidate(); $('lan-sharing').hidden = true;
   $('library-dot').classList.remove('ready'); $('library-open').textContent = '连接本机'; $('refresh-library').hidden = true;
   status('library-status', '本机问题库待连接 · 可以先上传需求文件');
   $('coverage').textContent = '启动本机服务后，会自动通过现有钉钉 MCP 读取汇总表。';
@@ -69,8 +71,10 @@ async function connectLocal(force = false, quiet = false) {
   localPending = (async () => {
     try {
       if (!quiet || !library) status('library-status', '正在连接本机钉钉读取服务…');
-      await localHealth();
+      const health = await localHealth();
       if (version !== libraryVersion) return;
+      const urls = (health.lanUrls || []).filter(value => { try { const u = new URL(value); return u.protocol === 'http:' && privateIPv4(u.hostname) && u.port === '18787' && u.pathname === '/app/'; } catch { return false; } });
+      if (urls.length) { const url = urls.find(value => value.startsWith(location.origin + '/')) || urls[0]; $('lan-sharing').hidden = false; $('lan-url').href = url; $('lan-url').textContent = url; }
       status('library-status', '已连接本机，正在读取钉钉汇总表…');
       const data = await readLocalLibrary(force);
       if (version === libraryVersion) loadLibrary(data, 'local');

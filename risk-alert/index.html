@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>历史反馈风险提示 · Tools</title><link rel="stylesheet" href="style.css?v=3"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>历史反馈风险提示 · Tools</title><link rel="stylesheet" href="style.css?v=4"></head>
 <body>
 <header class="site-header"><div class="header-inner"><a class="brand" href="https://bole-sunyi.github.io/tools/">Tools <span>/ 历史反馈风险提示</span></a><button id="settings-toggle" class="text-button" aria-expanded="false" aria-controls="settings">问题库设置</button></div></header>
 <main>
 <div class="intro"><p class="eyebrow">历史反馈 · 功能回归</p><h1>从本次需求，找到历史问题</h1><p>上传活动文件或截图，解析内容后与「测试BUG记录」模糊匹配。</p></div>
-<div class="library-bar"><span id="library-dot" class="dot"></span><span id="library-status" role="status">正在连接本机钉钉读取服务…</span><button id="refresh-library" class="text-button" hidden>刷新问题库</button><button id="library-open" class="text-button">连接本机</button></div>
-<p id="local-fallback" class="local-fallback" hidden>本机服务已启动但网页无法连接？<a href="http://127.0.0.1:18787/app/" target="_blank" rel="noopener">打开本机入口 ↗</a>。首次使用请双击本机的「启动风险提示工具.command」。</p>
+<div class="library-bar"><span id="library-dot" class="dot"></span><span id="library-status" role="status">正在连接钉钉读取服务…</span><button id="refresh-library" class="text-button" hidden>刷新问题库</button><button id="library-open" class="text-button">连接本机</button></div>
+<div id="lan-sharing" class="lan-sharing" hidden><span>分享给同一网络的同事</span><a id="lan-url" target="_blank" rel="noopener"></a></div>
+<p id="local-fallback" class="local-fallback" hidden>共享服务已启动但网页无法连接？<a id="local-app-link" href="http://127.0.0.1:18787/app/" target="_blank" rel="noopener">打开本机入口 ↗</a>。首次使用请双击本机的「启动风险提示工具.command」。</p>
 <section id="settings" class="settings" hidden aria-label="问题库设置">
 <div class="section-heading"><h2>问题库设置</h2><button id="settings-close" class="text-button">收起</button></div>
 <p class="muted">来源：<a href="https://alidocs.dingtalk.com/i/nodes/ZgpG2NdyVXrb196dfR2GBvBr8MwvDqPk" target="_blank" rel="noopener">测试BUG记录 ↗</a>。启动本机服务后，网页通过现有钉钉 MCP 自动读取，无需上传问题库。</p>
@@ -33,4 +34,4 @@
 <div id="results" role="tabpanel" aria-labelledby="tab-history"></div><button id="more" class="secondary more" hidden>查看更多</button>
 </section>
 <footer>文件在当前浏览器解析。历史问题与关注依据均引用反馈表原文；相似记录需结合本次需求确认。<details><summary>解析与数据范围</summary><p>问题库可通过本机 MCP 只读获取，最多缓存 1 分钟，也可手动导入快照；不含原表图片和附件。截图采用本机 OCR，纯图形机制可在解析内容中补充；扫描 PDF 请转成截图。OCR / PDF / Word 组件和 OCR 字库按需从 CDN 下载，文件内容不上传到 CDN 或模型。Excel 组件随页面提供。</p></details></footer>
-</main><script type="module" src="app.mjs?v=3"></script></body></html>
+</main><script type="module" src="app.mjs?v=4"></script></body></html>

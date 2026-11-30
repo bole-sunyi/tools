@@ -1,8 +1,9 @@
-export const LOCAL_READER = 'http://127.0.0.1:18787';
+import {readerOrigin} from './network.mjs?v=4';
+export const LOCAL_READER = readerOrigin(typeof location === 'undefined' ? '' : location.href);
 async function read(path, timeout, headers = {}) {
   let response;
   try { response = await fetch(LOCAL_READER + path, {method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store', redirect: 'error', headers, signal: AbortSignal.timeout(timeout)}); }
-  catch { throw Error('未连接到本机服务，请启动「启动风险提示工具.command」；若浏览器拦截本地连接，可使用本机入口。'); }
+  catch { throw Error('未连接到读取服务，请确认共享电脑已启动服务并连接同一网络。'); }
   const value = await response.json();
   if (!response.ok) throw Error(value.error || '本机读取失败，请检查服务窗口。');
   return value;
