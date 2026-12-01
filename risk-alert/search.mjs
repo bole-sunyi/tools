@@ -26,10 +26,11 @@ function tokens(text){
 }
 function oneEdit(a,b){if(a.length<5||b.length<5||Math.abs(a.length-b.length)>1)return false;if(a.length===b.length){const diffs=[...a].map((c,i)=>c!==b[i]?i:-1).filter(i=>i>=0);if(diffs.length===2&&diffs[1]===diffs[0]+1&&a[diffs[0]]===b[diffs[1]]&&a[diffs[1]]===b[diffs[0]])return true;}let i=0,j=0,n=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;}else{if(++n>1)return false;if(a.length>=b.length)i++;if(b.length>=a.length)j++;}}return n+(a.length-i)+(b.length-j)===1;}
 export function validateLibrary(data){
- if(data?.schemaVersion!==1||data.sourceUrl!==SOURCE||!Array.isArray(data.records)||!data.records.length||data.records.length>20000)throw Error('不是此反馈表的问题库，或问题库为空。');
+ const upload=data?.sourceType==='uploaded-workbook'&&typeof data.fileName==='string'&&data.fileName.trim()&&data.fileName.length<=255&&data.sourceUrl===null;
+ if(data?.schemaVersion!==1||(!upload&&data.sourceUrl!==SOURCE)||!Array.isArray(data.records)||!data.records.length||data.records.length>20000)throw Error('不是有效的问题库，或问题库为空。');
  if(!Number.isFinite(Date.parse(data.fetchedAt)))throw Error('问题库缺少有效读取时间。');
  const ids=new Set();
- for(const r of data.records){if(typeof r.issue!=='string'||!r.issue.trim()||typeof r.notes!=='string'||typeof r.sheet!=='string'||!Number.isInteger(r.row)||r.row<2||!['系统（2026）','主题','系统'].includes(r.sheet)||!r.id||ids.has(r.id))throw Error('问题库记录或来源行号无效。');ids.add(r.id);}
+ for(const r of data.records){if(typeof r.issue!=='string'||!r.issue.trim()||typeof r.notes!=='string'||typeof r.sheet!=='string'||!r.sheet.trim()||!Number.isInteger(r.row)||r.row<2||(!upload&&!['系统（2026）','主题','系统'].includes(r.sheet))||!r.id||ids.has(r.id))throw Error('问题库记录或来源行号无效。');ids.add(r.id);}
  return data;
 }
 export function createIndex(records){
