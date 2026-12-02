@@ -1,10 +1,11 @@
 import {SOURCE, validateLibrary, createIndex, search} from './search.mjs?v=6';
 import {extract, stopOcr} from './extract.mjs?v=6';
 import {importBugLibrary} from './bug-library.mjs?v=6';
+import {generateCaseFocus} from './case-focus.mjs?v=1';
 
 const $ = id => document.getElementById(id);
 let library = null, index = null, documents = [], selected = 0;
-let results = [], shown = 0, view = 'history', report = '', parsing = false, generation = 0, libraryVersion = 0;
+let results = [], caseFocus = [], shown = 0, view = 'history', report = '', parsing = false, generation = 0, libraryVersion = 0;
 let libraryFileUrl = null, libraryFileName = '', libraryAbort = null;
 const el = (tag, text, cls) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (cls) node.className = cls; return node; };
 function status(id, message, error = false) { $(id).textContent = message; $(id).classList.toggle('error', error); }
@@ -121,12 +122,13 @@ $('reset').onclick = async () => {
 function evidence(result) {
   return [...(result.matches.length ? ['原文词：' + result.matches.join('、')] : []), ...result.aliases.map(a => `${a.input} → ${a.source}`), ...result.typos.map(a => `拼写近似：${a.input} → ${a.source}`)].join('；');
 }
-function visibleResults() { return view === 'focus' ? results.filter(r => r.record.notes.trim()) : results; }
+function visibleResults() { return view === 'focus' ? results.filter(r => r.record.notes.trim()) : view === 'case' ? caseFocus : results; }
 function sourceRefs(record) { return [record.issueRef || 'B' + record.row, record.notesRef || (library.sourceUrl === SOURCE ? 'I' + record.row : '')].filter(Boolean).join(' / '); }
 function issueText(issue) { return issue.match(/【问题描述】\s*([\s\S]*)/)?.[1]?.trim() || issue; }
 function renderMore() {
   const list = visibleResults();
   for (const result of list.slice(shown, shown + 10)) {
+    if (view === 'case') { const card=el('article',undefined,'result case-focus-card'); const top=el('div',undefined,'record-top'); top.append(el('span',result.priority,'priority '+result.priority.toLowerCase()),el('span',result.title,'record-meta')); card.append(top,el('h3',result.reason),el('p',`依据关键词：${result.matched.length ? result.matched.join('、') : 'skill 通用覆盖规则'}`,'evidence')); const list=el('ol',undefined,'case-list'); result.cases.forEach(item=>list.append(el('li',item))); card.append(list); $('results').append(card); continue; }
     const record = result.record, card = el('article', undefined, 'result');
     const top = el('div', undefined, 'record-top');
     top.append(el('span', result.label, 'badge'), el('span', `${record.date || '日期未填'} · ${record.status || '状态未填'}`, 'record-meta'));
@@ -153,14 +155,14 @@ function renderMore() {
 }
 function switchView(next) {
   view = next; shown = 0; $('results').replaceChildren();
-  for (const name of ['history', 'focus']) { $('tab-' + name).classList.toggle('selected', name === view); $('tab-' + name).setAttribute('aria-selected', String(name === view)); }
+  for (const name of ['history', 'focus', 'case']) { $('tab-' + name).classList.toggle('selected', name === view); $('tab-' + name).setAttribute('aria-selected', String(name === view)); }
   $('results').setAttribute('aria-labelledby', 'tab-' + view);
-  $('view-description').textContent = view === 'focus' ? '引用匹配记录中的原因、漏测复盘与处理备注，作为本次重点核查的依据。' : '以下为反馈表中的历史问题，按与本次内容的相关程度排序。';
-  if (!visibleResults().length) $('results').append(el('div', view === 'focus' && results.length ? '命中的历史问题未填写备注，可切换查看已经出现过的问题。' : '汇总表中未检索到相关记录。可补充功能名称或扩大匹配范围；未命中不代表不存在风险。', 'empty'));
+  $('view-description').textContent = view === 'focus' ? '引用匹配记录中的原因、漏测复盘与处理备注，作为本次重点核查的依据。' : view === 'case' ? '依据本机用例生成 skill 的覆盖规则筛选 P0/P1 用例重点；这是测试关注建议，不是历史 Bug。' : '以下为反馈表中的历史问题，按与本次内容的相关程度排序。';
+  if (!visibleResults().length) $('results').append(el('div', view === 'focus' && results.length ? '命中的历史问题未填写备注，可切换查看已经出现过的问题。' : view === 'case' ? '未识别到可筛选的功能机制，仍应按 skill 的通用覆盖顺序检查开启、入口、玩法、结束、异常、边界、历史数据和多语言。' : '汇总表中未检索到相关记录。可补充功能名称或扩大匹配范围；未命中不代表不存在风险。', 'empty'));
   renderMore();
 }
-$('tab-history').onclick = () => switchView('history'); $('tab-focus').onclick = () => switchView('focus');
-for (const name of ['history', 'focus']) $('tab-' + name).onkeydown = e => { if (['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); const next = name === 'history' ? 'focus' : 'history'; switchView(next); $('tab-' + next).focus(); } };
+$('tab-history').onclick = () => switchView('history'); $('tab-focus').onclick = () => switchView('focus'); $('tab-case').onclick = () => switchView('case');
+for (const name of ['history', 'focus', 'case']) $('tab-' + name).onkeydown = e => { if (['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); const names=['history','focus','case'], next=names[(names.indexOf(name)+(e.key==='ArrowRight'?1:2))%3]; switchView(next); $('tab-' + next).focus(); } };
 $('more').onclick = renderMore;
 function match() {
   saveEditor();
@@ -169,8 +171,10 @@ function match() {
   const text = content().trim();
   if (text.length < 2) { status('extract-status', '请输入至少两个字的需求内容。', true); return; }
   results = search(index, text, $('mode').value);
+  caseFocus = generateCaseFocus(text);
   $('result-panel').hidden = false; step(2);
   $('history-count').textContent = results.length; $('focus-count').textContent = results.filter(r => r.record.notes.trim()).length;
+  $('case-count').textContent = caseFocus.length;
   status('result-status', `基于 ${documents.length} 个文件的解析内容 · 命中 ${results.length} 条历史记录 · Bug 库：${libraryFileName || library.fileName || library.sourceName || '反馈问题库'}`);
   switchView('history');
   report = `# 历史反馈风险提示\n\n来源：${library.sourceUrl || ('上传文件：' + (libraryFileName || library.fileName))}\n问题库导入/快照时间：${library.fetchedAt}\n匹配范围：${$('mode').selectedOptions[0].text}\n历史记录需结合本次需求确认。\n\n## 本次解析内容\n` + documents.map(d => `### ${d.name}\n${d.text}`).join('\n\n') + '\n\n' + (results.length ? results.map(r => `## 已经出现过的问题\n${r.record.issue}\n\n重点关注依据（反馈表原备注）：\n${r.record.notes || '原表未填写备注'}\n\n来源：${r.record.sheet}，第 ${r.record.row} 行（${sourceRefs(r.record)}）\n匹配依据：${evidence(r)}\n`).join('\n') : '汇总表中未检索到相关记录，不代表不存在风险。');
