@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {libraryFromWorkbook} from './bug-library.mjs';
 import {validateLibrary} from './search.mjs';
+import {excelText} from './extract.mjs';
 const require=createRequire(import.meta.url), XLSX=require('./vendor/xlsx.full.min.js');
 function workbook(rows,name='历史反馈') { const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(rows),name);return book; }
 
@@ -29,4 +30,13 @@ test('wrong workbook fails closed; unrecognized extra sheets are disclosed',()=>
 test('invalid external provenance is rejected even on uploaded-library JSON',()=>{
  const lib=libraryFromWorkbook(workbook([['BUG说明'],['原文问题']]),XLSX,'反馈.xlsx');
  assert.throws(()=>validateLibrary({...lib,sourceUrl:'https://unrelated.invalid'}));
+});
+test('larger libraries are not blocked by old row, cell, or text limits',()=>{
+ const rows=[['BUG说明','备注','状态','策划','前端','后端','数值','测试']];
+ for(let i=0;i<20001;i++) rows.push([`网店收奖问题${i}`,'核对即时到账','已解决','a','b','c','d','e']);
+ const book=workbook(rows);
+ const lib=libraryFromWorkbook(book,XLSX,'大型问题库.xlsx');
+ assert.equal(lib.records.length,20001);assert.equal(lib.records.at(-1).row,20002);
+ assert.equal(validateLibrary(lib),lib);
+ const text=excelText(book,XLSX);assert.ok(text.length>100000);assert.match(text,/网店收奖问题20000/);
 });

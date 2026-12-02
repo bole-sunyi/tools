@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>历史反馈风险提示 · Tools</title><link rel="stylesheet" href="style.css?v=5"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>历史反馈风险提示 · Tools</title><link rel="stylesheet" href="style.css?v=6"></head>
 <body>
 <header class="site-header"><div class="header-inner"><a class="brand" href="https://bole-sunyi.github.io/tools/">Tools <span>/ 历史反馈风险提示</span></a></div></header>
 <main>
@@ -8,20 +8,20 @@
 <ol class="steps" aria-label="处理流程"><li id="step-upload" class="active"><span>1</span>上传 Bug 库</li><li id="step-review"><span>2</span>上传并解析需求</li><li id="step-results"><span>3</span>查看匹配结果</li></ol>
 <section class="panel" id="library-panel">
 <div class="section-heading"><div><h2>上传反馈问题汇总（Bug 库）</h2><p class="muted">先选择要用的历史 Bug 汇总表，本页的需求都与这份库匹配。</p></div><button id="clear-library" class="text-button" disabled>清除 Bug 库</button></div>
-<div class="library-controls"><label class="library-upload">选择 Bug 库文件<input id="library" type="file" accept=".xlsx,.xls,.csv,.json"></label><span class="muted">XLSX / XLS / CSV / JSON · 不超过 30 MB</span></div>
+<div class="library-controls"><label class="library-upload">选择 Bug 库文件<input id="library" type="file" accept=".xlsx,.xls,.csv,.json"></label><span class="muted">XLSX / XLS / CSV / JSON</span></div>
 <div class="library-state"><span id="library-dot" class="dot"></span><span id="library-status" role="status">尚未上传 Bug 库</span></div>
 <p id="coverage" class="muted">支持 Excel（XLSX / XLS）、CSV 和已有的问题库 JSON。</p><p id="library-notes" class="muted" hidden></p>
 <details class="library-help"><summary>Bug 库文件怎么准备？</summary><p>从<a href="https://alidocs.dingtalk.com/i/nodes/ZgpG2NdyVXrb196dfR2GBvBr8MwvDqPk" target="_blank" rel="noopener">测试BUG记录 ↗</a>导出 Excel，保留「BUG说明」「备注」等原始列，也支持「问题描述」「缺陷描述」等列名。页面会读取各工作表，并保留源行号和合并单元格备注。已有的问题库 JSON 也可以直接导入。</p></details>
 </section>
 <section class="panel" id="upload-panel">
 <div class="section-heading"><div><h2>上传活动截图或需求文件</h2><p class="muted">上传后自动解析；问题库就绪后自动开始匹配。</p></div><button id="reset" class="text-button" hidden>重新上传</button></div>
-<label class="dropzone" id="dropzone" for="requirements"><span class="upload-icon" aria-hidden="true">↑</span><strong>拖拽文件到这里，或点击选择</strong><span>Excel · PDF · Word · 截图 · TXT / MD</span><small>支持 XLSX、XLS、CSV、DOCX、PDF、PNG、JPG、WEBP；每次最多 12 个，每个不超过 20 MB。</small><input id="requirements" type="file" multiple accept=".xlsx,.xls,.csv,.png,.jpg,.jpeg,.webp,.pdf,.docx,.txt,.md"></label>
+<label class="dropzone" id="dropzone" for="requirements"><span class="upload-icon" aria-hidden="true">↑</span><strong>拖拽文件到这里，或点击选择</strong><span>Excel · PDF · Word · 截图 · TXT / MD</span><small>支持 XLSX、XLS、CSV、DOCX、PDF、PNG、JPG、WEBP；每次最多 12 个。</small><input id="requirements" type="file" multiple accept=".xlsx,.xls,.csv,.png,.jpg,.jpeg,.webp,.pdf,.docx,.txt,.md"></label>
 <p id="extract-status" class="status" role="status">也可以 <button id="manual" class="inline-button">直接输入需求内容</button></p><ul id="file-list" class="file-list" aria-label="文件解析状态"></ul>
 </section>
 <section class="panel" id="review-panel" hidden>
 <div class="section-heading"><div><h2>文件中解析出的内容</h2><p class="muted">可直接修正文字。匹配会使用所有文件的内容。</p></div><span id="char-count" class="muted"></span></div>
 <div class="editor-toolbar"><label id="file-select-label">查看文件<select id="file-select" aria-label="查看解析文件"></select></label><label id="ocr-options" hidden>截图换行<select id="ocr-layout"><option value="paragraph">按段落整理</option><option value="original">保留原始换行</option></select></label></div>
-<label for="query" class="sr-only">解析内容，可编辑</label><textarea id="query" rows="9" maxlength="100000" spellcheck="false" placeholder="在这里输入或核对本次需求内容……"></textarea>
+<label for="query" class="sr-only">解析内容，可编辑</label><textarea id="query" rows="9" spellcheck="false" placeholder="在这里输入或核对本次需求内容……"></textarea>
 <div class="review-actions"><p id="review-note" class="muted">Excel 按工作表、原始行号提取；截图会整理同一段落中的断行。</p><div class="actions"><label class="mode-label">匹配范围<select id="mode"><option value="standard">标准模糊匹配</option><option value="strict">收紧匹配</option><option value="broad">扩大匹配</option></select></label><button id="search" class="primary">重新匹配</button></div></div>
 </section>
 <section class="panel" id="result-panel" hidden>
@@ -31,4 +31,4 @@
 <div id="results" role="tabpanel" aria-labelledby="tab-history"></div><button id="more" class="secondary more" hidden>查看更多</button>
 </section>
 <footer>文件在当前浏览器解析。历史问题与关注依据均引用反馈表原文；相似记录需结合本次需求确认。<details><summary>解析与数据范围</summary><p>Bug 库与需求文件仅在当前浏览器读取，不上传到 GitHub；刷新或关闭页面后需重新选择 Bug 库。不含 Excel 内嵌图片和附件。截图采用本机 OCR，纯图形机制可在解析内容中补充；扫描 PDF 请转成截图。OCR / PDF / Word 组件和 OCR 字库按需从 CDN 下载，文件内容不上传到 CDN 或模型。Excel 组件随页面提供。</p></details></footer>
-</main><script type="module" src="app.mjs?v=5"></script></body></html>
+</main><script type="module" src="app.mjs?v=6"></script></body></html>

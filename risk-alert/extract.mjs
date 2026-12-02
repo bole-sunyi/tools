@@ -1,4 +1,5 @@
 // Parsers return content only. File names and UI labels are not used as search terms.
+import {spreadsheetTask} from './spreadsheet-task.mjs?v=6';
 const scripts = new Map();
 export async function script(url, name) {
   if (window[name]) return window[name];
@@ -28,7 +29,7 @@ export function formatOcr(data) {
   if (!paragraphs.some(p => p.lines?.length)) return {original, formatted: original.split('\n').map(cleanLine).join('\n').replace(/\n{3,}/g, '\n\n')};
   const formatted = paragraphs.map(paragraph => {
     const lines = paragraph.lines.filter(l => l.text?.trim());
-    const right = Math.max(...lines.map(l => l.bbox?.x1 || 0));
+    const right = lines.reduce((max, line) => Math.max(max, line.bbox?.x1 || 0), 0);
     const out = [];
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i], prev = lines[i - 1];
@@ -53,7 +54,6 @@ export function formatOcr(data) {
 }
 
 export function excelText(workbook, XLSX) {
-  let count = 0, length = 0;
   const sections = [];
   for (const name of workbook.SheetNames) {
     const sheet = workbook.Sheets[name], rows = new Map();
@@ -61,11 +61,8 @@ export function excelText(workbook, XLSX) {
       if (!/^[A-Z]+[1-9]\d*$/.test(key)) continue;
       const cell = sheet[key];
       if (cell.v == null && !cell.f) continue;
-      if (++count > 100000) throw Error('Excel 非空单元格超过 10 万个，请拆分文件。');
       const value = String(cell.v == null ? '公式：=' + cell.f : XLSX.utils.format_cell(cell) || cell.v).trim();
       if (!value) continue;
-      length += value.length;
-      if (length > 100000) throw Error('Excel 内容超过 10 万字，请拆分需求。');
       const [, col, row] = key.match(/^([A-Z]+)(\d+)$/);
       const column = [...col].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
       if (!rows.has(+row)) rows.set(+row, []);
@@ -86,12 +83,7 @@ export async function stopOcr() { if (ocr) { const worker = ocr; ocr = null; awa
 export async function extract(file, progress = () => {}) {
   const ext = file.name.split('.').pop().toLowerCase();
   if (['xlsx', 'xls', 'csv'].includes(ext)) {
-    const XLSX = await script(new URL('./vendor/xlsx.full.min.js', import.meta.url).href, 'XLSX');
-    const bytes = await file.arrayBuffer();
-    const head = new Uint8Array(bytes);
-    if (ext === 'xlsx' && !(head[0] === 0x50 && head[1] === 0x4b)) throw Error('文件不是有效的 XLSX 工作簿，请检查文件格式。');
-    const workbook = XLSX.read(bytes, {type: 'array', cellDates: false, codepage: ext === 'csv' ? 65001 : undefined});
-    return {kind: 'excel', text: excelText(workbook, XLSX), hint: `${workbook.SheetNames.length} 个工作表（仅提取单元格文字与缓存值，不读取内嵌图片）`};
+    return spreadsheetTask(file, 'excel', progress);
   }
   if (['txt', 'md'].includes(ext)) return {kind: 'text', text: await file.text()};
   if (ext === 'docx') {
@@ -103,9 +95,9 @@ export async function extract(file, progress = () => {}) {
     pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
     const doc = await pdfjs.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false}).promise;
     try {
-      if (doc.numPages > 200) throw Error('PDF 超过 200 页，请拆分。');
       const pages = [];
       for (let n = 1; n <= doc.numPages; n++) {
+        progress(`正在解析 PDF 第 ${n} / ${doc.numPages} 页…`);
         const content = await (await doc.getPage(n)).getTextContent();
         pages.push(content.items.map(i => i.str + (i.hasEOL ? '\n' : ' ')).join(''));
       }
@@ -113,9 +105,6 @@ export async function extract(file, progress = () => {}) {
     } finally { await doc.destroy(); }
   }
   if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
-    const bitmap = await createImageBitmap(file), pixels = bitmap.width * bitmap.height;
-    bitmap.close();
-    if (pixels > 24000000) throw Error('截图超过 2400 万像素，请缩小。');
     const Tesseract = await script('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', 'Tesseract');
     if (!ocr) ocr = await Tesseract.createWorker('chi_sim+eng');
     progress('正在识别截图文字…');

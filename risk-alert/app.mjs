@@ -1,11 +1,11 @@
-import {SOURCE, validateLibrary, createIndex, search} from './search.mjs?v=5';
-import {extract, stopOcr} from './extract.mjs?v=5';
-import {importBugLibrary} from './bug-library.mjs?v=5';
+import {SOURCE, validateLibrary, createIndex, search} from './search.mjs?v=6';
+import {extract, stopOcr} from './extract.mjs?v=6';
+import {importBugLibrary} from './bug-library.mjs?v=6';
 
 const $ = id => document.getElementById(id);
 let library = null, index = null, documents = [], selected = 0;
 let results = [], shown = 0, view = 'history', report = '', parsing = false, generation = 0, libraryVersion = 0;
-let libraryFileUrl = null, libraryFileName = '';
+let libraryFileUrl = null, libraryFileName = '', libraryAbort = null;
 const el = (tag, text, cls) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (cls) node.className = cls; return node; };
 function status(id, message, error = false) { $(id).textContent = message; $(id).classList.toggle('error', error); }
 function step(current) { ['upload', 'review', 'results'].forEach((name, i) => { $('step-' + name).className = i === current ? 'active' : i < current ? 'done' : ''; }); }
@@ -63,15 +63,16 @@ function unsetLibrary() {
 async function uploadLibrary(file) {
   if (!file) return;
   const version = ++libraryVersion;
+  libraryAbort?.abort(); libraryAbort = new AbortController();
   unsetLibrary(); status('library-status', '正在解析 Bug 库：' + file.name + '…');
   try {
-    const data = await importBugLibrary(file);
+    const data = await importBugLibrary(file, message => { if (version === libraryVersion) status('library-status', file.name + ' · ' + message); }, libraryAbort.signal);
     if (version === libraryVersion) loadLibrary(data, file);
   } catch (error) { if (version === libraryVersion) status('library-status', 'Bug 库导入失败：' + error.message, true); }
   finally { if (version === libraryVersion) $('library').value = ''; }
 }
 $('library').onchange = e => uploadLibrary(e.target.files[0]);
-$('clear-library').onclick = () => { ++libraryVersion; unsetLibrary(); $('library').value = ''; };
+$('clear-library').onclick = () => { ++libraryVersion; libraryAbort?.abort(); unsetLibrary(); $('library').value = ''; };
 
 function fileRow(name, state, failed = false) {
   const row = el('li', undefined, failed ? 'error' : ''); row.append(el('span', name), el('span', state)); $('file-list').append(row); return row;
@@ -82,18 +83,16 @@ async function upload(files) {
   const run = ++generation;
   parsing = true; documents = []; selected = 0; invalidate(); refreshDocuments();
   $('file-list').replaceChildren(); $('requirements').disabled = true; $('search').disabled = true;
-  let total = 0, failures = 0;
+  let failures = 0;
   for (const file of files) {
     const row = fileRow(file.name, '解析中…');
     try {
       status('extract-status', `正在解析 ${file.name}…`);
-      if (file.size > 20 * 1024 * 1024) throw Error('超过 20 MB');
       const parsed = await extract(file, message => { if (run === generation) status('extract-status', file.name + ' · ' + message); });
       if (run !== generation) return;
       parsed.text = parsed.text.trim();
       if (!parsed.text) throw Error('未提取到文字；扫描 PDF 请转成截图');
-      if (total + parsed.text.length > 100000) throw Error('累计内容超过 10 万字，请拆分');
-      total += parsed.text.length; documents.push({...parsed, name: file.name});
+      documents.push({...parsed, name: file.name});
       row.lastChild.textContent = `${parsed.text.length.toLocaleString('zh-CN')} 字 · 已解析`;
     } catch (error) {
       if (run !== generation) return;
@@ -168,7 +167,7 @@ function match() {
   if (parsing) return;
   if (!index) { status('extract-status', '需求已解析。请先上传 Bug 汇总库，上传后自动匹配。'); $('library-panel').scrollIntoView({behavior: 'smooth'}); return; }
   const text = content().trim();
-  if (text.length < 2 || text.length > 100000) { status('extract-status', '请输入至少两个字的需求内容，总字数不超过 10 万。', true); return; }
+  if (text.length < 2) { status('extract-status', '请输入至少两个字的需求内容。', true); return; }
   results = search(index, text, $('mode').value);
   $('result-panel').hidden = false; step(2);
   $('history-count').textContent = results.length; $('focus-count').textContent = results.filter(r => r.record.notes.trim()).length;

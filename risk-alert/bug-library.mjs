@@ -1,5 +1,5 @@
-import {script} from './extract.mjs?v=5';
-import {validateLibrary} from './search.mjs?v=5';
+import {spreadsheetTask} from './spreadsheet-task.mjs?v=6';
+import {validateLibrary} from './search.mjs?v=6';
 
 const key = value => String(value ?? '').toLowerCase().replace(/[\s_：:（）()【】\[\]-]/g, '');
 const issueHeaders = new Set(['bug说明','bug描述','bug标题','问题描述','问题说明','问题标题','缺陷描述','缺陷说明','缺陷标题']);
@@ -9,21 +9,19 @@ const statusHeaders = new Set(['状态','bug状态','问题状态','缺陷状态
 
 export function libraryFromWorkbook(workbook, XLSX, fileName, lastModified = Date.now()) {
   const records = [], sheets = [], skipped = [], warnings = [];
-  let cells = 0;
   for (const name of workbook.SheetNames) {
     const sheet = workbook.Sheets[name], rows = new Map();
     for (const address of Object.keys(sheet)) {
       if (!/^[A-Z]+[1-9]\d*$/.test(address)) continue;
       const cell = sheet[address]; if (cell.v == null) continue;
       const value = String(XLSX.utils.format_cell(cell) || cell.v).trim(); if (!value) continue;
-      if (++cells > 150000) throw Error('Bug 库非空单元格超过 15 万个，请拆分文件。');
       const {r, c} = XLSX.utils.decode_cell(address);
       if (!rows.has(r)) rows.set(r, new Map()); rows.get(r).set(c, value);
     }
     if (!rows.size) continue;
     const sorted = [...rows].sort((a, b) => a[0] - b[0]);
     let header, issueCol, dateCol, statusCol, noteCols;
-    for (const [r, values] of sorted.slice(0, 50)) {
+    for (const [r, values] of sorted) {
       const issue = [...values].find(([, value]) => issueHeaders.has(key(value)));
       if (!issue) continue;
       header = r; issueCol = issue[0];
@@ -56,7 +54,6 @@ export function libraryFromWorkbook(workbook, XLSX, fileName, lastModified = Dat
       }
       const notesText = [...notes].map(([ref, n]) => notes.size > 1 ? `[${n.title} · ${ref}] ${n.text}` : n.text).join('\n\n');
       records.push({id: `upload:${name}:${r + 1}`, sheet: name, row: r + 1, date: valueAt(r, dateCol).text, status: valueAt(r, statusCol).text, issue, notes: notesText, issueRef: issueSpan ? XLSX.utils.encode_range(issueSpan) : XLSX.utils.encode_cell({r, c: issueCol}), notesRef: [...notes.keys()].join(' / '), sourceFile: fileName});
-      if (records.length > 20000) throw Error('Bug 库问题超过 2 万条，请拆分文件。');
       found++;
     }
     if (!noteCols.length) warnings.push(`${name}未找到备注/原因列，仅匹配问题说明`);
@@ -67,14 +64,8 @@ export function libraryFromWorkbook(workbook, XLSX, fileName, lastModified = Dat
   return validateLibrary({schemaVersion: 1, sourceType: 'uploaded-workbook', sourceUrl: null, fileName, sourceName: fileName, fetchedAt: new Date().toISOString(), fileModifiedAt: new Date(lastModified || Date.now()).toISOString(), coverage: `已读取 ${sheets.length} 个工作表的问题说明、状态和复盘备注；不含图片/附件`, sheets, skippedSheets: skipped, warnings, records});
 }
 
-export async function importBugLibrary(file) {
-  if (file.size > 30 * 1024 * 1024) throw Error('Bug 库文件超过 30 MB，请拆分。');
+export async function importBugLibrary(file, progress, signal) {
   const ext = file.name.split('.').pop().toLowerCase();
-  if (ext === 'json') return validateLibrary(JSON.parse(await file.text()));
-  if (!['xlsx', 'xls', 'csv'].includes(ext)) throw Error('Bug 库支持 XLSX、XLS、CSV 或 JSON。');
-  const XLSX = await script(new URL('./vendor/xlsx.full.min.js', import.meta.url).href, 'XLSX');
-  const buffer = await file.arrayBuffer(), bytes = new Uint8Array(buffer);
-  if (ext === 'xlsx' && !(bytes[0] === 0x50 && bytes[1] === 0x4b)) throw Error('文件不是有效的 XLSX 工作簿。');
-  const workbook = XLSX.read(buffer, {type: 'array', cellDates: false, codepage: ext === 'csv' ? 65001 : undefined});
-  return libraryFromWorkbook(workbook, XLSX, file.name, file.lastModified);
+  if (!['json', 'xlsx', 'xls', 'csv'].includes(ext)) throw Error('Bug 库支持 XLSX、XLS、CSV 或 JSON。');
+  return spreadsheetTask(file, 'library', progress, signal);
 }
