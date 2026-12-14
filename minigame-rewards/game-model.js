@@ -203,11 +203,11 @@ function checkInteger(value, min, max, name) {
 
 export function stageRewards(stage, route = 'required', scope = 'cumulative') {
   checkInteger(stage, 1, 5, 'stage');
-  if (!['required', 'all', 'main'].includes(route)) throw new RangeError('Unknown route');
+  if (!['required', 'all', 'main', 'side'].includes(route)) throw new RangeError('Unknown route');
   if (!['stage', 'cumulative'].includes(scope)) throw new RangeError('Unknown scope');
   const nodes = nodeData.filter(node => {
     const inStage = scope === 'stage' ? node.stage === stage : node.stage <= stage;
-    const inRoute = route === 'all' || (route === 'required' ? node.required : node.path === 'main');
+    const inRoute = route === 'all' || (route === 'required' ? node.required : node.path === route);
     return inStage && inRoute;
   });
   return summarize(nodes);

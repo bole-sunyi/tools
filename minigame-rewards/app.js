@@ -1,4 +1,4 @@
-import {nodeData, summarizeNodes, directRouteTo, stageRewards, treeRewards, lottery, dailyTasks, offers, initialOffer} from './game-model.js?v=2';
+import {nodeData, summarizeNodes, directRouteTo, stageRewards, treeRewards, lottery, dailyTasks, offers, initialOffer} from './game-model.js?v=3';
 import {mountExtras} from './extras-ui.js?v=2';
 
 const byId = id => document.getElementById(id);
@@ -17,6 +17,12 @@ const rlv = () => Number(byId('rlv').value);
 const num = id => byId(id).value === '' ? NaN : Number(byId(id).value);
 const inRange = (value, max) => Number.isSafeInteger(value) && value >= 0 && value <= max;
 
+function nodeLabel(node) {
+  const label = (node.path === 'main' ? '主线 ' : '支线 ') + node.id;
+  const cards = node.rewards['new卡'];
+  return cards ? label + '（new卡 × ' + cards + '）' : label;
+}
+
 for (const s of stages) {
   const step = document.createElement('button');
   step.type = 'button';
@@ -28,7 +34,23 @@ for (const s of stages) {
   const group = document.createElement('optgroup');
   group.label = '第 ' + s + ' 关';
   for (const n of nodeData.filter(n => n.stage === s)) {
-    group.append(option(n.id, (n.path === 'main' ? '主线 ' : '支线 ') + n.id));
+    group.append(option(n.id, nodeLabel(n)));
+    if (n.rewards['new卡']) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      const label = document.createElement('span');
+      label.textContent = '第 ' + s + ' 关 · ' + (n.path === 'main' ? '主线 ' : '支线 ') + n.id;
+      const count = document.createElement('strong');
+      count.textContent = n.rewards['new卡'] + ' 张';
+      button.append(label, count);
+      button.addEventListener('click', () => {
+        byId('mode').value = 'node';
+        byId('node-id').value = n.id;
+        refresh();
+        byId('result-title').focus();
+      });
+      byId('card-nodes').append(button);
+    }
   }
   byId('node-id').append(group);
 }
@@ -128,7 +150,11 @@ function comparison(id, current, total, {currentLabel, totalLabel, costs, empty}
       if (value) row.cells[i + 1].title = '配置 ' + format(value) + ' 刀金币';
     });
   }
-  if (costs) addRow('消耗小游戏 token', costs.map(format), 'cost-row');
+  if (costs) {
+    addRow('消耗小游戏 token', costs.map(format), 'cost-row');
+    names.delete('new卡');
+    addRow('new卡', [current, total].map(rewards => (rewards['new卡'] ?? 0) + ' 张'));
+  }
   for (const name of names) {
     addRow(rewardName(name), [current, total].map(rewards => rewards[name] ? '× ' + format(rewards[name]) : '—'));
   }
@@ -139,7 +165,7 @@ function updateFocus() {
   const select = byId('custom-focus');
   const selected = nodeData.filter(n => chosen.has(n.id));
   if (!chosen.has(focusNode)) focusNode = selected.at(-1)?.id ?? '';
-  select.replaceChildren(...selected.map(n => option(n.id, (n.path === 'main' ? '主线 ' : '支线 ') + n.id)));
+  select.replaceChildren(...selected.map(n => option(n.id, nodeLabel(n))));
   if (!selected.length) select.add(option('', '尚未勾选节点'));
   select.disabled = !selected.length;
   select.value = focusNode;
@@ -157,7 +183,7 @@ function picker() {
       if (check.checked) { chosen.add(n.id); focusNode = n.id; } else chosen.delete(n.id);
       updateFocus(); renderRoute(); save();
     });
-    label.append(check, (n.path === 'main' ? '主线 ' : '支线 ') + n.id);
+    label.append(check, nodeLabel(n));
     target.append(label);
   }
 }
@@ -175,6 +201,7 @@ function renderRoute() {
     currentLabel = '第 ' + stage + ' 关奖励';
     totalLabel = '至第 ' + stage + ' 关累计';
     badge = byId('route').selectedOptions[0].textContent;
+    if (route === 'side') basis = '此处合计所选范围内所有支线的奖励和消耗。';
   } else if (mode === 'node') {
     const id = byId('node-id').value;
     current = summarizeNodes([id]);
@@ -198,8 +225,6 @@ function renderRoute() {
   });
   byId('route-note').textContent = mode === 'stage' && route === 'required'
     ? '支线按表内必走标记统计。未标记的支线火把、气球可在自选节点中核对。' : '';
-  byId('new-card-note').textContent = total.rewards['new卡']
-    ? 'new卡优先补未拥有的低级或中级卡，两类均集齐后可重复。' : '';
   if (byId('nodes-details').open) {
     const result = byId('scope').value === 'stage' ? current : total;
     rows(byId('node-breakdown'), result.nodes.map(n => [
