@@ -94,6 +94,12 @@ summary span {font-size:12px;font-weight:400}
 .data-table th {background:#eef3ee; color:#456353; font-weight:650;white-space:nowrap}
 .data-table :is(th,td):first-child {padding-left:9px}
 #node-breakdown td:first-child {white-space:nowrap;font-variant-numeric:tabular-nums}
+#node-breakdown td:nth-child(3) {font-weight:650;color:var(--green);font-variant-numeric:tabular-nums}
+#detail-token-summary:not(:empty) {display:block;margin-top:8px;color:var(--green);font-weight:600}
+@media(max-width:480px) {
+  #nodes-details .data-table :is(th,td) {padding:8px 5px}
+  #nodes-details .data-table th {white-space:normal}
+}
 footer {margin:27px 0; color:var(--muted);font-size:12px}
 @media(max-width:760px) {
   .wrap {width:calc(100% - 28px)}

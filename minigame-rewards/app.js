@@ -10,7 +10,7 @@ try { saved = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch {}
 let stage = stages.includes(saved.stage) ? saved.stage : 1;
 const chosen = new Set(nodeData.filter(n => Array.isArray(saved.chosen) && saved.chosen.includes(n.id)).map(n => n.id));
 let focusNode = chosen.has(saved.focusNode) ? saved.focusNode : '';
-const savedControls = ['rlv','rate','mode','route','scope','node-id','custom-stage','tree','balance','used','day','first-short','offer'];
+const savedControls = ['rlv','rate','mode','route','scope','detail-tokens','node-id','custom-stage','tree','balance','used','day','first-short','offer'];
 const option = (value, label) => new Option(label, value);
 const range = (length, start = 0) => Array.from({length}, (_, i) => i + start);
 const rlv = () => Number(byId('rlv').value);
@@ -187,6 +187,33 @@ function picker() {
     target.append(label);
   }
 }
+function renderNodeDetails(result) {
+  const input = byId('detail-tokens');
+  const raw = input.value.trim().replaceAll('，', ',');
+  const start = /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(raw) ? Number(raw.replaceAll(',', '')) : NaN;
+  const valid = Number.isSafeInteger(start);
+  input.setAttribute('aria-invalid', String(raw !== '' && !valid));
+
+  let spent = 0;
+  rows(byId('node-breakdown'), result.nodes.map(node => {
+    spent += node.tokens;
+    const remaining = start - spent;
+    const balance = !valid ? '—' : remaining < 0 ? '缺 ' + format(-remaining) : format(remaining);
+    return [
+      (node.path === 'main' ? '主线 ' : '支线 ') + node.id, format(node.tokens), balance,
+      Object.entries(node.rewards).map(([k,v]) => rewardText(k,v)).join('、') || '—'
+    ];
+  }));
+  let summary = '';
+  if (valid) {
+    const end = start - spent;
+    summary = '本范围共消耗 ' + format(spent) + ' 个 token，'
+      + (end < 0 ? '还缺 ' + format(-end) : '走完剩余 ' + format(end)) + ' 个。';
+  } else if (raw !== '') {
+    summary = '请输入有效的非负整数。';
+  }
+  byId('detail-token-summary').textContent = summary;
+}
 function renderRoute() {
   const mode = byId('mode').value;
   const route = byId('route').value;
@@ -226,11 +253,7 @@ function renderRoute() {
   byId('route-note').textContent = mode === 'stage' && route === 'required'
     ? '支线按表内必走标记统计。未标记的支线火把、气球可在自选节点中核对。' : '';
   if (byId('nodes-details').open) {
-    const result = byId('scope').value === 'stage' ? current : total;
-    rows(byId('node-breakdown'), result.nodes.map(n => [
-      (n.path === 'main' ? '主线 ' : '支线 ') + n.id, format(n.tokens),
-      Object.entries(n.rewards).map(([k,v]) => rewardText(k,v)).join('、') || '—'
-    ]));
+    renderNodeDetails(byId('scope').value === 'stage' ? current : total);
   }
 }
 function renderSideRewards() {
@@ -288,6 +311,11 @@ byId('clear-stage').addEventListener('click', () => {
 for (const id of savedControls) {
   const el = byId(id);
   el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'change', () => {
+    if (id === 'detail-tokens' || id === 'scope') {
+      renderRoute();
+      save();
+      return;
+    }
     if (id === 'custom-stage') picker();
     refresh();
   });
