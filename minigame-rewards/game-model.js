@@ -178,6 +178,23 @@ export function summarizeNodes(ids) {
   return summarize(nodeData.filter(node => selected.has(node.id)));
 }
 
+// For a branch lookup, follow the main line to its junction and each branch
+// segment up to its fork or destination. Sibling detours have no known history.
+export function directRouteTo(id) {
+  const parts = id.split('_');
+  const junction = Number(parts[0]);
+  const branches = new Map();
+  for (let i = 2; i < parts.length; i += 2) {
+    branches.set(parts.slice(0, i).join('_'), Number(parts[i]));
+  }
+  return summarize(nodeData.filter(node => {
+    if (node.path === 'main') return Number(node.id) <= junction;
+    const split = node.id.lastIndexOf('_');
+    const end = branches.get(node.id.slice(0, split));
+    return end !== undefined && Number(node.id.slice(split + 1)) <= end;
+  }));
+}
+
 function checkInteger(value, min, max, name) {
   if (!Number.isSafeInteger(value) || value < min || value > max) {
     throw new RangeError(name + ' out of range');

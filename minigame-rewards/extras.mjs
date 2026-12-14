@@ -93,19 +93,19 @@ export function calculatePass({ rlvm, superR = false, points = 0, paidTracks = 0
   const [pass1, both, upgrade, list] = passPrices[index];
   const totals = {};
   let level = 0;
+  let currentRewards = {};
   let threshold = 0;
   const levels = passConfig.map(([number, cost, freeItems, pass1Items, pass2Items]) => {
     threshold += cost;
     const [free, track1, track2] = [freeItems, pass1Items, pass2Items].map(items => forTier(items, index));
     if (threshold <= points) {
       level = number;
-      addRewards(totals, free);
-      if (paidTracks >= 1) addRewards(totals, track1);
-      if (paidTracks >= 2) addRewards(totals, track2);
+      currentRewards = [free, track1, track2].slice(0, paidTracks + 1).reduce(addRewards, {});
+      addRewards(totals, currentRewards);
     }
     return { level: number, cost, points: threshold, free, pass1: track1, pass2: track2 };
   });
-  return { level, nextPoints: levels[level]?.points ?? null, prices: { pass1, both, upgrade, list }, totals, levels };
+  return { level, nextPoints: levels[level]?.points ?? null, prices: { pass1, both, upgrade, list }, currentRewards, totals, levels };
 }
 
 const chapterCounts = [7, 7, 8, 8, 9, 9];
@@ -125,7 +125,7 @@ const leaderboard = [
   [100, { 第二货币: 500, 金币: 10 }],
 ];
 
-export function calculateCollection({ rlv, chapters = [], rank = null, openedPacks = 0 }) {
+export function calculateCollection({ rlv, chapters = [], currentChapter = null, lastChapter = null, rank = null, openedPacks = 0 }) {
   tier(rlv, 'RLV');
   check(openedPacks, '已开材料包', { integer: true });
   if (rank !== null && rank !== undefined && rank !== '') check(rank, '排行榜名次', { integer: true, min: 1 });
@@ -141,9 +141,13 @@ export function calculateCollection({ rlv, chapters = [], rank = null, openedPac
   const allClear = completed.size === 6;
   const allClearRewards = { 金币: coins[6], 'wild bag': 1 };
   if (allClear) addRewards(chapterRewards, allClearRewards);
+  // Chapters can finish in any order. Only an explicitly identified last completion
+  // can be credited with the all-clear reward in the single-completion column.
+  const currentRewards = completed.has(currentChapter) ? { 金币: coins[currentChapter - 1] } : {};
+  if (allClear && completed.has(currentChapter) && currentChapter === lastChapter) addRewards(currentRewards, allClearRewards);
   const rankEligible = openedPacks >= 3;
   const rankingRewards = (rankEligible && rank && leaderboard.find(([max]) => rank <= max)?.[1]) || {};
-  return { albums, allClear, chapterRewards, allClearRewards, rankEligible, rankingRewards: { ...rankingRewards } };
+  return { albums, allClear, currentRewards, chapterRewards, allClearRewards, rankEligible, rankingRewards: { ...rankingRewards } };
 }
 
 // 三层同一 index。轮盘层数与已解锁轨道对应，单次抽中结果和权重分开展示。
@@ -182,7 +186,9 @@ export function dropBlast({ nodes = 0, ac = 1 }) {
   check(ac, '材料包 AC 系数');
   const points = [12, 20, 30, 40, 60, 60, 60, 80];
   const passTokens = points.slice(0, nodes).reduce((sum, value) => sum + value, 0);
-  return { passTokens, packs: nodes * Math.ceil(4 * ac) };
+  const packsPerNode = Math.ceil(4 * ac);
+  const currentRewards = nodes ? { 'Pass token': points[nodes-1], 材料包: packsPerNode } : {};
+  return { passTokens, packs: nodes * packsPerNode, currentRewards };
 }
 
 export function guildRewards({ target, progress, contribution }) {

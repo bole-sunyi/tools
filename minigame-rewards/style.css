@@ -65,12 +65,15 @@ button {cursor:pointer}
 .node-picker label {display:flex;align-items:center; gap:7px; font-size:13px; padding:5px}
 .section-head {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .pill {display:inline-flex;align-items:center;color:#36624f; background:#edf3ed; border-radius:5px; padding:4px 8px; font-size:12px}
-.metrics {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:12px; margin:16px 0}
-.metric {display:flex;flex-direction:column;padding:15px 16px;background:#edf3ef;border-radius:9px;gap:5px;color:var(--green)}
-.metric.gold {background:#f8f1df;color:#74501a}
-.metric span {font-weight:600; font-size:13px}
-.metric strong {font-weight:680;font-size:clamp(23px,2.6vw,33px);line-height:1.2; overflow-wrap:anywhere; font-variant-numeric:tabular-nums;letter-spacing:-.04em}
-.metric small {color:inherit;opacity:.87;font-size:12px}
+.reward-comparison {width:100%; table-layout:fixed; border-collapse:collapse; margin-top:14px; font-variant-numeric:tabular-nums; font-size:14px; line-height:1.5}
+.reward-comparison th,.reward-comparison td {padding:10px 8px; border-bottom:1px solid var(--border); text-align:right; overflow-wrap:anywhere}
+.reward-comparison th:first-child {width:30%; text-align:left}
+.reward-comparison thead th {background:#edf3ef; color:var(--green); font-size:13px}
+.reward-comparison tbody th {font-weight:500}
+.reward-comparison td {font-weight:650}
+.reward-comparison .coin-row {color:#74501a; background:#fcf7eb}
+.reward-comparison .cost-row {color:var(--green)}
+#route-basis:empty,#route-note:empty,#new-card-note:empty,#tree-note:empty {display:none}
 .result-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:0 18px}
 .result-item {display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #e7ede8; font-size:14px;overflow-wrap:anywhere}
 .result-item b,.result-item strong {font-variant-numeric:tabular-nums;font-weight:650}
@@ -101,8 +104,9 @@ footer {margin:27px 0; color:var(--muted);font-size:12px}
   .game-grid,.grid2 {grid-template-columns:minmax(0,1fr)}
   .game-grid,.grid2,.supplements {gap:10px}.supplements {margin-top:10px}
   .filters #stage-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 9px}
-  #stage-controls fieldset {grid-column:1/-1}
+  #stage-controls fieldset,#stage-controls .field {grid-column:1/-1}
   .panel {border-radius:12px}.tabs {gap:0;justify-content:space-between}.tabs a {text-align:center; flex:1; font-size:14px;padding:9px 5px}
   .result-list {grid-template-columns:repeat(auto-fit,minmax(min(100%,134px),1fr))}
-  .metrics {gap:8px}.metric {padding:12px}.steps button {min-height:38px}
+  .reward-comparison {font-size:13px}.reward-comparison th,.reward-comparison td {padding:9px 5px}
+  .reward-comparison th:first-child {width:25%}.steps button {min-height:38px}
 }

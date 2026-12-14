@@ -21,3 +21,6 @@
 .extra-rewards strong { text-align: right; font-variant-numeric: tabular-nums; }
 .extra-table { overflow-x: auto; max-width: 100%; }
 .extra-table td { overflow-wrap: anywhere; }
+.extra-comparison { table-layout: fixed; font-variant-numeric: tabular-nums; }
+.extra-comparison th { white-space: normal; }
+.extra-comparison :is(th, td):nth-child(n+2) { text-align: right; }

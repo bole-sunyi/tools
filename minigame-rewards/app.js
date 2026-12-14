@@ -1,5 +1,5 @@
-import {nodeData, summarizeNodes, stageRewards, treeRewards, lottery, dailyTasks, offers, initialOffer} from './game-model.js';
-import {mountExtras} from './extras-ui.js';
+import {nodeData, summarizeNodes, directRouteTo, stageRewards, treeRewards, lottery, dailyTasks, offers, initialOffer} from './game-model.js?v=2';
+import {mountExtras} from './extras-ui.js?v=2';
 
 const byId = id => document.getElementById(id);
 const format = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 6}).format;
@@ -9,6 +9,7 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch {}
 let stage = stages.includes(saved.stage) ? saved.stage : 1;
 const chosen = new Set(nodeData.filter(n => Array.isArray(saved.chosen) && saved.chosen.includes(n.id)).map(n => n.id));
+let focusNode = chosen.has(saved.focusNode) ? saved.focusNode : '';
 const savedControls = ['rlv','rate','mode','route','scope','node-id','custom-stage','tree','balance','used','day','first-short','offer'];
 const option = (value, label) => new Option(label, value);
 const range = (length, start = 0) => Array.from({length}, (_, i) => i + start);
@@ -31,7 +32,7 @@ for (const s of stages) {
   }
   byId('node-id').append(group);
 }
-for (const n of range(10)) byId('tree').add(option(n, n ? '累计至节点 ' + n : '尚未到达奖励节点'));
+for (const n of range(10)) byId('tree').add(option(n, n ? '节点 ' + n : '尚未到达节点'));
 for (const n of range(7, 1)) byId('day').add(option(n, '第 ' + n + ' 天'));
 byId('offer').add(option('initial', '使用当前 RLV 的初始档'));
 for (const o of offers) byId('offer').add(option(o.price, '$' + o.price.toFixed(2)));
@@ -42,7 +43,7 @@ for (const id of savedControls) {
 }
 function save() {
   const state = Object.fromEntries(savedControls.map(id => [id, byId(id).value]));
-  try { localStorage.setItem(storageKey, JSON.stringify({...state, stage, chosen:[...chosen]})); } catch {}
+  try { localStorage.setItem(storageKey, JSON.stringify({...state, stage, focusNode, chosen:[...chosen]})); } catch {}
 }
 
 // Keep the player's coin unit as decimal digits so large balances retain their low-order digits.
@@ -102,6 +103,48 @@ function rows(tbody, data) {
     return tr;
   }));
 }
+function comparison(id, current, total, {currentLabel, totalLabel, costs, empty}) {
+  const table = byId(id);
+  const headers = table.tHead.rows[0].cells;
+  headers[1].textContent = currentLabel;
+  headers[2].textContent = totalLabel;
+  const body = table.tBodies[0];
+  body.replaceChildren();
+  function addRow(label, values, className = '') {
+    const row = body.insertRow();
+    row.className = className;
+    const heading = document.createElement('th');
+    heading.scope = 'row';
+    heading.textContent = label;
+    row.append(heading);
+    for (const text of values) row.insertCell().textContent = text;
+    return row;
+  }
+  const names = new Set([...Object.keys(total), ...Object.keys(current)]);
+  if (names.delete('金币') || costs) {
+    const amounts = [current.金币, total.金币];
+    const row = addRow('金币', amounts.map(value => value ? coinText(value) : '—'), 'coin-row');
+    if (rateParts()) amounts.forEach((value, i) => {
+      if (value) row.cells[i + 1].title = '配置 ' + format(value) + ' 刀金币';
+    });
+  }
+  if (costs) addRow('消耗小游戏 token', costs.map(format), 'cost-row');
+  for (const name of names) {
+    addRow(rewardName(name), [current, total].map(rewards => rewards[name] ? '× ' + format(rewards[name]) : '—'));
+  }
+  if (!body.rows.length) addRow('奖励', [empty, empty]);
+}
+
+function updateFocus() {
+  const select = byId('custom-focus');
+  const selected = nodeData.filter(n => chosen.has(n.id));
+  if (!chosen.has(focusNode)) focusNode = selected.at(-1)?.id ?? '';
+  select.replaceChildren(...selected.map(n => option(n.id, (n.path === 'main' ? '主线 ' : '支线 ') + n.id)));
+  if (!selected.length) select.add(option('', '尚未勾选节点'));
+  select.disabled = !selected.length;
+  select.value = focusNode;
+}
+
 function picker() {
   const target = byId('node-picker');
   target.replaceChildren();
@@ -111,8 +154,8 @@ function picker() {
     check.type = 'checkbox';
     check.checked = chosen.has(n.id);
     check.addEventListener('change', () => {
-      if (check.checked) chosen.add(n.id); else chosen.delete(n.id);
-      renderRoute(); save();
+      if (check.checked) { chosen.add(n.id); focusNode = n.id; } else chosen.delete(n.id);
+      updateFocus(); renderRoute(); save();
     });
     label.append(check, (n.path === 'main' ? '主线 ' : '支线 ') + n.id);
     target.append(label);
@@ -121,35 +164,44 @@ function picker() {
 function renderRoute() {
   const mode = byId('mode').value;
   const route = byId('route').value;
-  const cumulative = byId('scope').value === 'cumulative';
   byId('stage-controls').hidden = mode !== 'stage';
   byId('node-control').hidden = mode !== 'node';
   byId('custom-controls').hidden = mode !== 'custom';
   Array.from(byId('stages').children).forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === stage)));
-  let result, scope;
+  let current, total, currentLabel, totalLabel, badge, basis = '';
   if (mode === 'stage') {
-    result = stageRewards(stage, route, byId('scope').value);
-    scope = (cumulative ? '累计至第 ' : '单关 · 第 ') + stage + ' 关';
+    current = stageRewards(stage, route, 'stage');
+    total = stageRewards(stage, route, 'cumulative');
+    currentLabel = '第 ' + stage + ' 关奖励';
+    totalLabel = '至第 ' + stage + ' 关累计';
+    badge = byId('route').selectedOptions[0].textContent;
   } else if (mode === 'node') {
-    result = summarizeNodes([byId('node-id').value]);
-    scope = '节点 ' + byId('node-id').value;
+    const id = byId('node-id').value;
+    current = summarizeNodes([id]);
+    total = directRouteTo(id);
+    currentLabel = '当前节点奖励';
+    totalLabel = '路径累计';
+    badge = '节点 ' + id;
+    basis = '路径累计包含到该点的主线和所经的同一支线。走过其他支线时，可在「自选已走节点」核对实际累计。';
   } else {
-    result = summarizeNodes(chosen);
-    scope = '已选 ' + result.nodes.length + ' 个节点';
+    current = summarizeNodes(focusNode ? [focusNode] : []);
+    total = summarizeNodes(chosen);
+    currentLabel = focusNode ? '节点 ' + focusNode + ' 奖励' : '当前节点奖励';
+    totalLabel = '已选节点累计';
+    badge = '已选 ' + total.nodes.length + ' 个节点';
+    if (!chosen.size) basis = '勾选已走节点后可对照奖励。';
   }
-  const {金币:coins = 0, ...items} = result.rewards;
-  byId('result-scope').textContent = scope;
-  byId('result-coins').textContent = coinText(coins).split(' ')[0];
-  byId('coin-note').textContent = rateParts() ? '金币 · 配置 ' + format(coins) + ' 刀' : '刀金币 · 填写账号参数可换算';
-  byId('result-tokens').textContent = format(result.tokens);
-  fillItems('result-items', items, '当前选择没有道具奖励。');
-  byId('node-count').textContent = '（' + result.nodes.length + ' 个）';
+  byId('result-scope').textContent = badge;
+  byId('route-basis').textContent = basis;
+  comparison('route-comparison', current.rewards, total.rewards, {
+    currentLabel, totalLabel, costs:[current.tokens, total.tokens],
+  });
   byId('route-note').textContent = mode === 'stage' && route === 'required'
     ? '支线按表内必走标记统计。未标记的支线火把、气球可在自选节点中核对。' : '';
-  if (items['new卡']) {
-    byId('new-card-note').textContent = 'new卡优先补未拥有的低级或中级卡，两类均集齐后可重复。';
-  } else { byId('new-card-note').textContent = ''; }
+  byId('new-card-note').textContent = total.rewards['new卡']
+    ? 'new卡优先补未拥有的低级或中级卡，两类均集齐后可重复。' : '';
   if (byId('nodes-details').open) {
+    const result = byId('scope').value === 'stage' ? current : total;
     rows(byId('node-breakdown'), result.nodes.map(n => [
       (n.path === 'main' ? '主线 ' : '支线 ') + n.id, format(n.tokens),
       Object.entries(n.rewards).map(([k,v]) => rewardText(k,v)).join('、') || '—'
@@ -157,7 +209,14 @@ function renderRoute() {
   }
 }
 function renderSideRewards() {
-  fillItems('tree-result', treeRewards(num('tree')), '达到节点 4、7、9 时可领取奖励。');
+  const node = num('tree');
+  const current = treeRewards(node, 'node');
+  const total = treeRewards(node);
+  comparison('tree-comparison', current, total, {
+    currentLabel:'当前节点奖励', totalLabel:node ? '至节点 ' + node + ' 累计' : '累计奖励', empty:'暂无',
+  });
+  byId('tree-note').textContent = !node ? '达到节点 4、7、9 时可领取奖励。'
+    : Object.keys(current).length ? '' : '节点 ' + node + ' 没有新增奖励。';
   byId('reserve').textContent = '预约成功可得 ' + coinText(1) + '。';
   const balance = num('balance'), used = num('used');
   const valid = inRange(balance, Number.MAX_SAFE_INTEGER) && inRange(used, 20);
@@ -189,14 +248,17 @@ function refresh() {
   byId('rate-hint').textContent = invalid ? '请输入大于 0 的金币数，当前按刀数显示' : '留空时显示配置的刀数';
   renderRoute(); renderSideRewards(); renderTokens(); refreshExtras(); save();
 }
+byId('custom-focus').addEventListener('change', () => {
+  focusNode = byId('custom-focus').value; renderRoute(); save();
+});
 byId('nodes-details').addEventListener('toggle', renderRoute);
 byId('pick-required').addEventListener('click', () => {
   for (const n of nodeData.filter(n => n.stage === num('custom-stage') && n.required)) chosen.add(n.id);
-  picker(); refresh();
+  picker(); updateFocus(); refresh();
 });
 byId('clear-stage').addEventListener('click', () => {
   for (const n of nodeData.filter(n => n.stage === num('custom-stage'))) chosen.delete(n.id);
-  picker(); refresh();
+  picker(); updateFocus(); refresh();
 });
 for (const id of savedControls) {
   const el = byId(id);
@@ -221,4 +283,4 @@ for (const a of document.querySelectorAll('.tabs a')) a.addEventListener('click'
   showTab();
 });
 window.addEventListener('hashchange',showTab);
-picker(); refresh(); showTab();
+picker(); updateFocus(); refresh(); showTab();

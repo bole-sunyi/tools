@@ -1,7 +1,7 @@
 import {
   calculatePass, calculateCollection, collectionSpin, dailyMissionTokens, dropBlast, duplicateShop,
   guildRewards, passSpin, settlement, shopPacks, wheelOutcomes, wildOffers,
-} from './extras.mjs';
+} from './extras.mjs?v=2';
 
 const STORAGE = 'xmas-2026-rewards-extras-v1';
 const TIERS = [0, 1, 2, 3].map(n => [n, 'RLVM ' + n]);
@@ -42,7 +42,7 @@ function passMarkup() {
     <p class="muted extra-note">Pass 使用活动开始时的 RLVM。上次节日活动购买过 Pass 且历史总付费 ≥ 5,000 时，勾选超 R。</p>
     ${result('passProgress')}
   </section>
-  <section class="panel"><h2 class="section-title">已达成节点奖励合计</h2>${result('passTotal')}</section>
+  <section class="panel"><h2 class="section-title">Pass 节点奖励</h2>${result('passTotal')}</section>
   ${details('查看 50 个节点的奖励', result('passLevels'))}
   ${details('Pass 购买价格', result('prices'))}
   ${details('转轮奖励与抽中概率', `<div class="controls grid2 extra-controls">
@@ -55,7 +55,7 @@ function passMarkup() {
     ${number('dailyTokens', '今日已通过 Spin 获得的 Pass token')}
     ${number('spinAc', 'Pass 进度概率 AC', '1', {step:'any'})}
     </div>${result('spin')}`)}
-  ${details('每日任务与 BC 的 Pass token', `<div class="extra-missions">${Object.keys(dailyMissionTokens).map((name, i) => check('mission'+i, name)).join('')}</div>${result('dailyMission')}`)}
+  ${details('每日任务与 BC 的 Pass token', `<p class="muted">单项任务奖励（Pass token）</p><div class="extra-missions">${Object.entries(dailyMissionTokens).map(([name, tokens], i) => check('mission'+i, name + ' × ' + tokens)).join('')}</div>${result('dailyMission')}`)}
   ${details('公会挑战奖励', `<div class="controls grid2 extra-controls">
     ${number('guildTarget','公会总目标', '', {min:20, placeholder:'至少 20'})}
     ${number('guildProgress','公会当前累计贡献')}
@@ -67,9 +67,14 @@ function passMarkup() {
 }
 
 function collectionMarkup() {
+  const albumOptions = Array.from({length:6}, (_, i) => [i+1, '第 ' + (i+1) + ' 册']);
   return `<section class="panel"><h2 class="section-title">收集册奖励</h2>
     <p class="muted extra-note">勾选账号已集齐的收集册。集齐六本后追加 ALL CLEAR 奖励。</p>
     <div class="extra-albums" data-result="albumChoices"></div>
+    <div class="controls grid2 extra-controls">
+      ${select('currentChapter','本次核对的收集册', [['', '选择已完成的一册'], ...albumOptions])}
+      ${select('lastChapter','实际最后完成的收集册', [['', '请选择'], ...albumOptions])}
+    </div>
     ${result('collectionTotal')}
     ${result('allClear')}
   </section>
@@ -92,12 +97,12 @@ function collectionMarkup() {
   ${details('Drop Blast 节点奖励', `<div class="controls grid2 extra-controls">
     ${number('nodes','本轮已完成的奖励节点数','0',{max:8})}
     ${number('dropAc','材料包数量 AC','1',{step:'any'})}
-    </div>${result('drop')}`)}
+    </div>${result('drop')}<p class="muted extra-note">累计材料包按所有已完成节点使用同一 AC 计算，每个节点分别向上取整。</p>`)}
   ${details('重复材料兑换', `<div class="controls grid2 extra-controls">${number('duplicates','当前重复材料数量')}</div>${result('duplicateShop')}`)}`;
 }
 
-function table(headers, rows) {
-  return `<div class="table-wrap extra-table"><table class="data-table"><thead><tr>${headers.map(header => '<th scope="col">' + header + '</th>').join('')}</tr></thead>
+function table(headers, rows, className = '') {
+  return `<div class="table-wrap extra-table"><table class="data-table ${className}"><thead><tr>${headers.map(header => '<th scope="col">' + header + '</th>').join('')}</tr></thead>
     <tbody>${rows.map(row => '<tr>' + row.map(cell => '<td>' + cell + '</td>').join('') + '</tr>').join('')}</tbody></table></div>`;
 }
 
@@ -168,6 +173,15 @@ export function mountExtras({pass, collection}, context) {
       return `<li><span>${name}</span><strong>${qty}</strong></li>`;
     }).join('') + '</ul>';
   }
+  function rewardComparison(currentLabel, current, totalLabel, totals, empty) {
+    const names = new Set([...Object.keys(current ?? {}), ...Object.keys(totals)]);
+    const qty = (name, value) => name === '金币' ? coinText(value) : fmt(value);
+    const rows = Array.from(names, name => [
+      name, current === null ? '待选' : qty(name, current[name] ?? 0), qty(name, totals[name] ?? 0),
+    ]);
+    if (!names.size) rows.push(['—','暂无奖励','暂无奖励']);
+    return table(['奖励', currentLabel, totalLabel], rows, 'extra-comparison') + (names.size ? '' : note(empty));
+  }
   function formValues(names) {
     const data = Object.fromEntries(names.map(key => [key, n(key)]));
     return Object.values(data).every(v => v !== null) ? data : null;
@@ -182,7 +196,10 @@ export function mountExtras({pass, collection}, context) {
     const progress = points === null ? '请输入有效的累计 Pass 点数。'
       : '已达 ' + level + ' 级' + (nextPoints === null ? ' · 已达最高配置等级' : ' · 距 ' + (level + 1) + ' 级还差 ' + fmt(nextPoints - points) + ' 点');
     set('passProgress',status(progress));
-    set('passTotal',points === null ? note('填写有效点数后显示累计奖励。') : rewardList(passData.totals,'达到第 1 级（5 点）后即可获得首个节点奖励。'));
+    const levelName = level ? '（第 ' + level + ' 级）' : '';
+    set('passTotal',points === null ? note('请输入有效的累计 Pass 点数。') :
+      rewardComparison('当前等级奖励' + levelName, passData.currentRewards, '累计应得奖励', passData.totals,
+        '达到第 1 级（5 点）后即可获得首个节点奖励。'));
     set('prices',table(['购买方式','价格（美元）'], [
       ['单买 Pass 1',prices.pass1],['同时购买 Pass 1 + 2',prices.both],['已有 Pass 1，补购 Pass 2',prices.upgrade],['配置划线价',prices.list],
     ]));
@@ -209,8 +226,12 @@ export function mountExtras({pass, collection}, context) {
     const guildFields = formValues(['guildTarget','guildProgress','contribution']);
     if (guildFields) {
       const data = guildRewards({target:guildFields.guildTarget,progress:guildFields.guildProgress,contribution:guildFields.contribution});
+      const lastGoal = data.goals.filter(row => row.achieved).at(-1);
+      const current = data.eligible && lastGoal ? lastGoal.rewards : {};
+      const goalName = lastGoal ? '（' + lastGoal.percent + '%）' : '';
       set('guild', table(['节点','所需公会贡献','奖励'],data.goals.map(row=>[fmt(row.percent) + '%',fmt(row.required),rewardText(row.rewards)])) +
-        status(data.eligible ? '可获得　' + rewardText(data.totals,'暂无达成的节点奖励') : '个人贡献达到 4 后可获得已达成的节点奖励。'));
+        rewardComparison('当前节点奖励' + goalName, current, '累计应得奖励', data.totals,
+          data.eligible ? '公会尚未达到首个奖励节点。' : '个人贡献达到 4 后可获得已达成的节点奖励。'));
     } else set('guild',note('请输入有效的公会总目标、进度与个人贡献。'));
     const inventory = formValues(['miniTokens','unclaimedPacks']);
     set('settlement',inventory ? status(coinText(settlement({miniTokens:inventory.miniTokens,packs:inventory.unclaimedPacks}))) :
@@ -218,16 +239,35 @@ export function mountExtras({pass, collection}, context) {
   }
   function renderCollection() {
     const chapters = Array.from({length:6},(_,i)=>i+1).filter(i=>fields['album'+i].checked);
+    for (const item of fields.currentChapter.options) {
+      item.disabled = item.value !== '' && !chapters.includes(Number(item.value));
+    }
+    if (!chapters.includes(Number(fields.currentChapter.value))) {
+      fields.currentChapter.value = chapters.length === 1 ? String(chapters[0]) : '';
+    }
+    fields.currentChapter.disabled = !chapters.length;
+    fields.lastChapter.closest('label').hidden = chapters.length !== 6;
+    if (chapters.length !== 6) fields.lastChapter.value = '';
+    const currentChapter = n('currentChapter');
+    const lastChapter = n('lastChapter');
     const rank = n('rank');
     const openedPacks = n('openedPacks');
     const rlv = context.rlv();
-    const data = calculateCollection({rlv,chapters,rank,openedPacks:openedPacks ?? 0});
+    const data = calculateCollection({rlv,chapters,currentChapter,lastChapter,rank,openedPacks:openedPacks ?? 0});
     for (const album of data.albums) {
       const caption = results.albumChoices.querySelector('[data-album="' + album.chapter + '"]');
       caption.textContent = album.count + ' 枚徽章 · ' + coinText(album.coin);
     }
-    set('collectionTotal',status('已完成 ' + chapters.length + ' / 6 册') + rewardList(data.chapterRewards,'勾选已集齐的收集册后可查看累计奖励。'));
-    set('allClear',note('ALL CLEAR 追加奖励　' + rewardText(data.allClearRewards) + (data.allClear ? '（已计入上方合计）' : '（六册集齐时发放）')));
+    const albumName = currentChapter ? '（第 ' + currentChapter + ' 册）' : '';
+    set('collectionTotal',status('已完成 ' + chapters.length + ' / 6 册') +
+      rewardComparison('本次完成奖励' + albumName, currentChapter ? data.currentRewards : null, '已完成册累计奖励',
+        data.chapterRewards, '勾选已集齐的收集册后可查看奖励。'));
+    let allClearHint = '六册集齐时发放';
+    if (data.allClear) {
+      allClearHint = lastChapter ? '已计入累计，并归入第 ' + lastChapter + ' 册的本次完成奖励'
+        : '已计入累计。请选择实际最后完成的收集册，以核对当次追加奖励';
+    }
+    set('allClear',note('ALL CLEAR 追加奖励　' + rewardText(data.allClearRewards) + '（' + allClearHint + '）'));
     if (openedPacks === null) set('ranking',note('请输入有效的已开启材料包数量。'));
     else if (!data.rankEligible) set('ranking',status('还需开启 ' + (3-openedPacks) + ' 个材料包才能进入排行榜。'));
     else if (rank === null) set('ranking',note('已达到排行榜开启门槛。输入结算名次查看对应奖励。'));
@@ -251,7 +291,9 @@ export function mountExtras({pass, collection}, context) {
     const dropFields = formValues(['nodes','dropAc']);
     if (dropFields) {
       const drop = dropBlast({nodes:dropFields.nodes,ac:dropFields.dropAc});
-      set('drop',status('Pass token × ' + fmt(drop.passTokens) + '　·　材料包 × ' + fmt(drop.packs)));
+      const nodeName = dropFields.nodes ? '（第 ' + dropFields.nodes + ' 个）' : '';
+      const totals = dropFields.nodes ? { 'Pass token': drop.passTokens, 材料包: drop.packs } : {};
+      set('drop',rewardComparison('当前节点奖励' + nodeName, drop.currentRewards, '本轮累计奖励', totals, '本轮尚未完成奖励节点。'));
     } else set('drop',note('请输入 0–8 个已完成节点和有效的 AC。'));
     const stock = n('duplicates');
     set('duplicateShop',stock === null ? note('请输入有效的重复材料数量。') :
@@ -264,6 +306,10 @@ export function mountExtras({pass, collection}, context) {
   function update(event) {
     const field = event.target;
     if (!field.matches('[data-name]')) return;
+    if (field.checked && /^album[1-6]$/.test(field.dataset.name)) {
+      fields.currentChapter.value = field.dataset.name.slice(5);
+      fields.lastChapter.value = fields.currentChapter.value;
+    }
     if (field === fields.passTier || field === fields.wildTier) {
       fields.passTier.value = field.value;
       fields.wildTier.value = field.value;
