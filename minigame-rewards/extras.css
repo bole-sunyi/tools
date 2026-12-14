@@ -1,0 +1,23 @@
+.extra-controls { margin: 12px 0; }
+#pass > .panel + .panel,#collection > .panel + .panel { margin-top: 14px; }
+.extra-controls .field { margin-top: 0; }
+.extra-check { display: flex; gap: 4px; align-items: center; }
+.extra-controls .extra-check { align-self: end; min-height: 40px; font-weight: 600; font-size: 13px; }
+.extra-missions { display: flex; gap: 10px 18px; flex-wrap: wrap; }
+.extra-note { margin: 12px 0 0; line-height: 1.55; overflow-wrap: anywhere; }
+.extra-status { margin: 14px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.extra-detail { min-width: 0; }
+.extra-detail summary { cursor: pointer; font-weight: 650; line-height: 1.5; }
+.extra-detail-body { margin-top: 14px; }
+.extra-albums { margin: 16px 0; display: grid; gap: 9px; grid-template-columns: repeat(auto-fit,minmax(min(200px,100%),1fr)); }
+.extra-album { display: flex; align-items: center; gap: 11px; min-width: 0; margin: 0; border: 1px solid #d8dfd9; border-radius: 10px; padding: 12px; cursor: pointer; }
+.extra-album:has(:checked) { background: #edf7f1; border-color: #73a58c; }
+.extra-album input { width: 18px; height: 18px; flex-shrink: 0; accent-color: #217258; }
+.extra-album span, .extra-album small { display: block; overflow-wrap: anywhere; }
+.extra-album small { margin-top: 4px; font-size: .8rem; font-weight: 500; }
+.extra-rewards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(195px,100%),1fr)); column-gap: 20px; padding: 0; margin: 12px 0 0; list-style: none; }
+.extra-rewards li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 1px solid #dce2dc; padding: 8px 0; }
+.extra-rewards span,.extra-rewards strong { min-width: 0; overflow-wrap: anywhere; }
+.extra-rewards strong { text-align: right; font-variant-numeric: tabular-nums; }
+.extra-table { overflow-x: auto; max-width: 100%; }
+.extra-table td { overflow-wrap: anywhere; }
