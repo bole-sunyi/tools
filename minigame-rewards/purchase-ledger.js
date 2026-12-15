@@ -1,7 +1,7 @@
-import { nodeData, offers } from './game-model.js?v=3';
+import { nodeData, offers, nodePosition } from './game-model.js?v=4';
 
 const key = 'tools.xmas26.node-purchases.v1';
-const mainNodes = new Map(nodeData.filter(node => node.path === 'main').map(node => [node.id, node]));
+const nodesById = new Map(nodeData.map(node => [node.id, node]));
 const configuredOffers = new Map(offers.map(offer => [String(offer.price), offer]));
 const format = new Intl.NumberFormat('zh-CN').format;
 
@@ -10,7 +10,7 @@ function readRecords() {
   if (!Array.isArray(entries)) throw new TypeError('Invalid purchase ledger');
   const ids = new Set();
   return entries.filter(entry => {
-    if (!entry || typeof entry.id !== 'string' || !entry.id || ids.has(entry.id) || !mainNodes.has(entry.nodeId)) return false;
+    if (!entry || typeof entry.id !== 'string' || !entry.id || ids.has(entry.id) || !nodesById.has(entry.nodeId)) return false;
     if (entry.before !== null && !(Number.isSafeInteger(entry.before) && entry.before >= 0)) return false;
     const hasOffer = Number.isFinite(entry.price) && entry.price > 0 && Number.isSafeInteger(entry.tokens) && entry.tokens > 0;
     const balanceOnly = entry.price === null && entry.tokens === 0 && entry.before !== null;
@@ -39,19 +39,34 @@ export function mountLedger({ onChange, onLocate }) {
   const history = get('ledger-records');
   let editing = null;
   let records = [];
+  let scopeNodes = [];
   try { records = readRecords(); }
   catch { message.textContent = '无法读取本浏览器的进度记录。'; }
 
-  nodes.replaceChildren(new Option('选择主线节点', ''));
-  let group;
-  for (const node of mainNodes.values()) {
-    const stage = '第 ' + node.stage + ' 关';
-    if (group?.label !== stage) {
-      group = document.createElement('optgroup');
-      group.label = stage;
-      nodes.append(group);
+  function renderPositions(selected) {
+    const previous = editing && !scopeNodes.some(node => node.id === editing.nodeId)
+      ? nodesById.get(editing.nodeId) : null;
+    nodes.replaceChildren(new Option(scopeNodes.length || previous ? '选择关卡节点' : '当前范围没有节点', ''));
+    if (previous) nodes.add(new Option(nodePosition(previous) + '（原记录位置，当前范围外）', previous.id));
+    let group;
+    for (const node of scopeNodes) {
+      const stage = '第 ' + node.stage + ' 关';
+      if (group?.label !== stage) {
+        group = document.createElement('optgroup');
+        group.label = stage;
+        nodes.append(group);
+      }
+      group.append(new Option(nodePosition(node), node.id));
     }
-    group.append(new Option('主线 ' + node.id, node.id));
+    nodes.value = selected;
+    if (nodes.selectedIndex < 0) nodes.value = '';
+    nodes.disabled = save.disabled = nodes.options.length === 1;
+  }
+
+  function setNodes(visibleNodes) {
+    if (visibleNodes.length === scopeNodes.length && visibleNodes.every((node, i) => node.id === scopeNodes[i].id)) return;
+    scopeNodes = visibleNodes;
+    renderPositions(nodes.value);
   }
   packs.replaceChildren(new Option('仅记录余额', ''));
   for (const offer of offers) {
@@ -60,6 +75,7 @@ export function mountLedger({ onChange, onLocate }) {
 
   function resetEditor() {
     editing = null;
+    renderPositions(nodes.value);
     balance.value = '';
     packs.value = '';
     packs.querySelector('[data-historical]')?.remove();
@@ -70,7 +86,7 @@ export function mountLedger({ onChange, onLocate }) {
   function beginEdit(record) {
     resetEditor();
     editing = record;
-    nodes.value = record.nodeId;
+    renderPositions(record.nodeId);
     balance.value = record.before === null ? '' : String(record.before);
     if (record.price !== null && !configuredOffers.has(String(record.price))) {
       const old = new Option('$' + record.price.toFixed(2) + '（+' + record.tokens + ' token）', String(record.price));
@@ -80,7 +96,7 @@ export function mountLedger({ onChange, onLocate }) {
     packs.value = record.price === null ? '' : String(record.price);
     save.textContent = '保存修改';
     cancel.hidden = false;
-    message.textContent = '正在修改主线 ' + record.nodeId + ' 的记录。';
+    message.textContent = '正在修改' + nodePosition(nodesById.get(record.nodeId)) + ' 的记录。';
     balance.focus();
   }
 
@@ -98,7 +114,7 @@ export function mountLedger({ onChange, onLocate }) {
       const locate = document.createElement('button');
       locate.type = 'button';
       locate.className = 'ledger-locate';
-      locate.textContent = '主线 ' + record.nodeId;
+      locate.textContent = nodePosition(nodesById.get(record.nodeId));
       locate.title = '在节点明细中定位' + locate.textContent;
       locate.setAttribute('aria-label', locate.title);
       locate.addEventListener('click', () => onLocate(record.nodeId));
@@ -147,15 +163,15 @@ export function mountLedger({ onChange, onLocate }) {
     if (next || previous?.id === editing?.id) resetEditor();
     render();
     onChange();
-    message.textContent = next ? '已保存主线 ' + next.nodeId + ' 的记录。' : '已删除主线 ' + previous.nodeId + ' 的记录。';
+    message.textContent = (next ? '已保存' : '已删除') + nodePosition(nodesById.get((next ?? previous).nodeId)) + ' 的记录。';
   }
 
   form.addEventListener('submit', event => {
     event.preventDefault();
     const nodeId = nodes.value;
     const before = parseBalance(balance.value);
-    if (!mainNodes.has(nodeId)) {
-      message.textContent = '请选择扣费前所处的主线节点。';
+    if (nodeId !== editing?.nodeId && !scopeNodes.some(node => node.id === nodeId)) {
+      message.textContent = '请选择当前所在的关卡节点。';
       nodes.focus();
       return;
     }
@@ -187,5 +203,5 @@ export function mountLedger({ onChange, onLocate }) {
 
   resetEditor();
   render();
-  return { getRecords: () => records };
+  return { getRecords: () => records, setNodes };
 }

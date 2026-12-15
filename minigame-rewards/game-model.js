@@ -150,10 +150,21 @@ function asNode([id, tokens, rewards, marked], path) {
   };
 }
 
-export const nodeData = [
-  ...mainPath.map(row => asNode(row, 'main')),
-  ...sidePath.map(row => asNode(row, 'side')),
-];
+// Both columns are in sheet order. Visit all rows of a junction (including
+// nested branches) before advancing to the next main node.
+const branchesByJunction = new Map();
+for (const row of sidePath) {
+  const junction = row[0].split('_')[0];
+  if (!branchesByJunction.has(junction)) branchesByJunction.set(junction, []);
+  branchesByJunction.get(junction).push(asNode(row, 'side'));
+}
+export const nodeData = mainPath.flatMap(row => [
+  asNode(row, 'main'), ...(branchesByJunction.get(row[0]) ?? []),
+]);
+
+export function nodePosition(node) {
+  return (node.path === 'main' ? '主线 ' : '支线 ') + node.id;
+}
 
 function addRewards(total, rewards) {
   for (const [name, quantity] of Object.entries(rewards)) {

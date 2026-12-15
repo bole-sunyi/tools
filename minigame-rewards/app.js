@@ -1,7 +1,7 @@
-import {nodeData, summarizeNodes, directRouteTo, stageRewards, treeRewards, lottery, dailyTasks, offers, initialOffer} from './game-model.js?v=3';
+import {nodeData, nodePosition, summarizeNodes, directRouteTo, stageRewards, treeRewards, lottery, dailyTasks, offers, initialOffer} from './game-model.js?v=4';
 import {mountExtras} from './extras-ui.js?v=2';
-import {mountLedger} from './purchase-ledger.js';
-import {projectBalances} from './token-balances.js';
+import {mountLedger} from './purchase-ledger.js?v=2';
+import {projectBalances} from './token-balances.js?v=2';
 
 const byId = id => document.getElementById(id);
 const format = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 6}).format;
@@ -20,7 +20,7 @@ const num = id => byId(id).value === '' ? NaN : Number(byId(id).value);
 const inRange = (value, max) => Number.isSafeInteger(value) && value >= 0 && value <= max;
 
 function nodeLabel(node) {
-  const label = (node.path === 'main' ? '主线 ' : '支线 ') + node.id;
+  const label = nodePosition(node);
   const cards = node.rewards['new卡'];
   return cards ? label + '（new卡 × ' + cards + '）' : label;
 }
@@ -41,7 +41,7 @@ for (const s of stages) {
       const button = document.createElement('button');
       button.type = 'button';
       const label = document.createElement('span');
-      label.textContent = '第 ' + s + ' 关 · ' + (n.path === 'main' ? '主线 ' : '支线 ') + n.id;
+      label.textContent = '第 ' + s + ' 关 · ' + nodePosition(n);
       const count = document.createElement('strong');
       count.textContent = n.rewards['new卡'] + ' 张';
       button.append(label, count);
@@ -197,16 +197,17 @@ function renderNodeDetails(result, routeNodes) {
   input.setAttribute('aria-invalid', String(raw !== '' && !valid));
 
   const plan = projectBalances(result.nodes, routeNodes, ledger.getRecords(), valid ? start : null);
+  ledger.setNodes(result.nodes);
   const showEntries = plan.lines.some(line => line.entries.length);
   for (const th of document.querySelectorAll('#node-detail-table .ledger-column')) th.hidden = !showEntries;
   rows(byId('node-breakdown'), plan.lines.map(({node, entries, balance}) => {
     const row = [
-      (node.path === 'main' ? '主线 ' : '支线 ') + node.id, format(node.tokens),
+      nodePosition(node), format(node.tokens),
       balance === null ? '—' : balance < 0 ? '缺 ' + format(-balance) : format(balance),
       Object.entries(node.rewards).map(([k,v]) => rewardText(k,v)).join('、') || '—',
     ];
     if (showEntries) row.push(
-      entries.length ? '主线 ' + node.id : '—',
+      entries.length ? nodePosition(node) : '—',
       entries.map(e => e.before === null ? '沿用' : format(e.before)).join('\n') || '—',
       entries.map(e => e.price === null ? '仅记录余额' : '$' + e.price.toFixed(2) + '（+' + format(e.tokens) + '）').join('\n') || '—'
     );
@@ -214,8 +215,7 @@ function renderNodeDetails(result, routeNodes) {
   }));
   const summary = [];
   if (raw !== '' && !valid) summary.push('起始 token 请输入有效的非负整数。');
-  if (plan.carryFrom) summary.push('已从主线 ' + plan.carryFrom + ' 的实有余额接算。');
-  if (plan.hasRecords) summary.push('支线按分叉位置计入。');
+  if (plan.carryFrom) summary.push('已从' + nodePosition(plan.carryFrom) + ' 的实有余额接算。');
   if (plan.end !== null || plan.purchased > 0n) {
     let text = '本范围共消耗 ' + format(result.tokens) + ' 个 token，';
     if (plan.purchased > 0n) text += '礼包到账 ' + format(plan.purchased) + ' 个，';
@@ -304,12 +304,17 @@ const refreshExtras = mountExtras({pass:byId('pass'),collection:byId('collection
 const ledger = mountLedger({
   onChange:renderRoute,
   onLocate(nodeId) {
-    stage = nodeData.find(node => node.id === nodeId).stage;
-    byId('mode').value = 'stage';
-    byId('scope').value = 'stage';
-    if (byId('route').value === 'side') byId('route').value = 'main';
-    refresh();
-    const row = Array.from(byId('node-breakdown').rows).find(row => row.cells[0].textContent === '主线 ' + nodeId);
+    const node = nodeData.find(node => node.id === nodeId);
+    const findRow = () => Array.from(byId('node-breakdown').rows).find(row => row.cells[0].textContent === nodePosition(node));
+    let row = findRow();
+    if (!row) {
+      stage = node.stage;
+      byId('mode').value = 'stage';
+      byId('scope').value = 'stage';
+      if (!stageRewards(stage, byId('route').value, 'stage').nodes.includes(node)) byId('route').value = 'all';
+      refresh();
+      row = findRow();
+    }
     if (row) {
       row.tabIndex = -1;
       row.focus();
