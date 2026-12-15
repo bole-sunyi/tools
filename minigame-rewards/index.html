@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#154e41">
   <title>2026 圣诞小游戏奖励计算器 · Tools</title>
-  <link rel="stylesheet" href="./style.css?v=5">
+  <link rel="stylesheet" href="./style.css?v=6">
   <link rel="stylesheet" href="./extras.css?v=2">
-  <script type="module" src="./app.js?v=6"></script>
+  <script type="module" src="./app.js?v=7"></script>
 </head>
 <body>
   <header class="masthead"><div class="wrap mast-inner"><a href="../" class="brand" aria-label="返回 Tools 工具集">Tools<span class="brand-dot"></span></a><span class="breadcrumb">/　活动计算器</span></div></header>
@@ -67,11 +67,11 @@
                 <div class="ledger-actions"><button id="ledger-save" type="submit">保存记录</button><button id="ledger-cancel" type="button" hidden>取消修改</button></div>
               </form>
               <p class="muted" id="ledger-message" role="status"></p>
-              <div class="table-wrap"><table class="data-table" aria-label="已保存的节点进度与礼包记录"><thead><tr><th scope="col">记录位置</th><th scope="col">购前实有 token</th><th scope="col">礼包档位及到账量</th></tr></thead><tbody id="ledger-records"></tbody></table></div>
+              <div class="table-wrap"><table class="data-table" aria-label="已保存的节点进度与礼包记录"><thead><tr><th scope="col">记录位置</th><th scope="col">购前实有 token</th><th scope="col">礼包档位及到账量</th><th scope="col">礼包到账后余额</th></tr></thead><tbody id="ledger-records"></tbody></table></div>
             </section>
-            <p id="detail-token-hint" class="muted">从本表起始数量逐项扣费。遇到实有余额记录，从记录的数量接算；礼包先到账，节点再扣费。沿途奖励的 token 单列在「奖励」中。</p>
+            <p id="detail-token-hint" class="muted">礼包到账后余额 = 购前余额 + 本笔礼包 token。同一节点买多次会逐笔列出到账后余额，最后扣一次节点消耗，得到走完节点后的余额。沿途奖励的 token 单列在「奖励」中。</p>
             <output id="detail-token-summary" for="detail-tokens scope"></output>
-            <div class="table-wrap"><table class="data-table" id="node-detail-table"><thead><tr><th scope="col">节点</th><th scope="col">消耗 token</th><th scope="col">剩余 token</th><th scope="col">奖励</th><th scope="col" class="ledger-column" hidden>记录位置</th><th scope="col" class="ledger-column" hidden>购前实有 token</th><th scope="col" class="ledger-column" hidden>礼包档位及到账量</th></tr></thead><tbody id="node-breakdown"></tbody></table></div>
+            <div class="table-wrap"><table class="data-table" id="node-detail-table"><thead><tr><th scope="col">节点</th><th scope="col">消耗 token</th><th scope="col" id="receipt-heading" hidden>礼包到账后余额</th><th scope="col">走完节点后剩余 token</th><th scope="col">奖励</th><th scope="col" class="ledger-column" hidden>记录位置</th><th scope="col" class="ledger-column" hidden>购前实有 token</th><th scope="col" class="ledger-column" hidden>礼包档位及到账量</th></tr></thead><tbody id="node-breakdown"></tbody></table></div>
           </details>
         </section>
       </div>

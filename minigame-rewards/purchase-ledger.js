@@ -5,6 +5,13 @@ const nodesById = new Map(nodeData.map(node => [node.id, node]));
 const configuredOffers = new Map(offers.map(offer => [String(offer.price), offer]));
 const format = new Intl.NumberFormat('zh-CN').format;
 
+export function receiptText(record, receipts) {
+  if (record.price === null) return '—';
+  const balance = receipts.get(record.id);
+  if (balance == null) return '待核对余额';
+  return balance < 0n ? '缺 ' + format(-balance) : format(balance);
+}
+
 function readRecords() {
   const entries = JSON.parse(localStorage.getItem(key) || '[]');
   if (!Array.isArray(entries)) throw new TypeError('Invalid purchase ledger');
@@ -40,6 +47,7 @@ export function mountLedger({ onChange, onLocate }) {
   let editing = null;
   let records = [];
   let scopeNodes = [];
+  const receiptCells = new Map();
   try { records = readRecords(); }
   catch { message.textContent = '无法读取本浏览器的进度记录。'; }
 
@@ -102,9 +110,10 @@ export function mountLedger({ onChange, onLocate }) {
 
   function render() {
     history.replaceChildren();
+    receiptCells.clear();
     if (!records.length) {
       const cell = history.insertRow().insertCell();
-      cell.colSpan = 3;
+      cell.colSpan = 4;
       cell.className = 'muted';
       cell.textContent = '暂无记录';
       return;
@@ -135,6 +144,13 @@ export function mountLedger({ onChange, onLocate }) {
         actions.append(button);
       }
       cell.append(actions);
+      receiptCells.set(record.id, row.insertCell());
+    }
+  }
+
+  function setReceipts(receipts) {
+    for (const record of records) {
+      receiptCells.get(record.id).textContent = receiptText(record, receipts);
     }
   }
 
@@ -203,5 +219,5 @@ export function mountLedger({ onChange, onLocate }) {
 
   resetEditor();
   render();
-  return { getRecords: () => records, setNodes };
+  return { getRecords: () => records, setNodes, setReceipts };
 }

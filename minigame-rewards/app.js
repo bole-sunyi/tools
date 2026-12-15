@@ -1,7 +1,7 @@
 import {nodeData, nodePosition, summarizeNodes, directRouteTo, stageRewards, treeRewards, lottery, dailyTasks, offers, initialOffer} from './game-model.js?v=4';
 import {mountExtras} from './extras-ui.js?v=2';
-import {mountLedger} from './purchase-ledger.js?v=2';
-import {projectBalances} from './token-balances.js?v=2';
+import {mountLedger, receiptText} from './purchase-ledger.js?v=3';
+import {projectBalances} from './token-balances.js?v=3';
 
 const byId = id => document.getElementById(id);
 const format = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 6}).format;
@@ -198,11 +198,15 @@ function renderNodeDetails(result, routeNodes) {
 
   const plan = projectBalances(result.nodes, routeNodes, ledger.getRecords(), valid ? start : null);
   ledger.setNodes(result.nodes);
+  ledger.setReceipts(plan.receipts);
   const showEntries = plan.lines.some(line => line.entries.length);
+  const showReceipts = plan.purchased > 0n;
+  byId('receipt-heading').hidden = !showReceipts;
   for (const th of document.querySelectorAll('#node-detail-table .ledger-column')) th.hidden = !showEntries;
   rows(byId('node-breakdown'), plan.lines.map(({node, entries, balance}) => {
     const row = [
       nodePosition(node), format(node.tokens),
+      ...(showReceipts ? [entries.map(entry => receiptText(entry, plan.receipts)).join('\n') || '—'] : []),
       balance === null ? '—' : balance < 0 ? '缺 ' + format(-balance) : format(balance),
       Object.entries(node.rewards).map(([k,v]) => rewardText(k,v)).join('、') || '—',
     ];

@@ -1,3 +1,13 @@
+// Record each purchase at the instant it lands, before the node charges its cost.
+function applyRecords(entries, balance, receipts) {
+  for (const entry of entries) {
+    if (entry.before !== null) balance = BigInt(entry.before);
+    if (balance !== null) balance += BigInt(entry.tokens);
+    if (entry.price !== null) receipts.set(entry.id, balance);
+  }
+  return balance;
+}
+
 // A current-stage or single-node view can continue from a recorded balance
 // earlier on the same route. A position on another route cannot set its balance.
 export function projectBalances(visibleNodes, routeNodes, records, opening) {
@@ -9,6 +19,7 @@ export function projectBalances(visibleNodes, routeNodes, records, opening) {
   }
 
   const lines = [];
+  const receipts = new Map();
   let balance = null;
   let carryFrom = null;
   let purchased = 0n;
@@ -17,16 +28,19 @@ export function projectBalances(visibleNodes, routeNodes, records, opening) {
     const visible = visibleIds.has(node.id);
     if (visible && !lines.length && balance === null && opening !== null) balance = BigInt(opening);
     const entries = byNode.get(node.id) ?? [];
-    for (const entry of entries) {
-      if (entry.before !== null) {
-        balance = BigInt(entry.before);
-        if (!visible && !lines.length) carryFrom = node;
+    if (entries.length) {
+      balance = applyRecords(entries, balance, receipts);
+      if (!visible && !lines.length && entries.some(entry => entry.before !== null)) carryFrom = node;
+      if (visible) {
+        for (const entry of entries) purchased += BigInt(entry.tokens);
       }
-      if (balance !== null) balance += BigInt(entry.tokens);
-      if (visible) purchased += BigInt(entry.tokens);
+      byNode.delete(node.id);
     }
     if (balance !== null) balance -= BigInt(node.tokens);
     if (visible) lines.push({node, entries, balance});
   }
-  return {lines, end:lines.length ? balance : opening, carryFrom, purchased};
+  // History also shows purchases outside this view. Only their own checkpoints
+  // and preceding purchases at the same node can establish a receipt balance.
+  for (const entries of byNode.values()) applyRecords(entries, null, receipts);
+  return {lines, end:lines.length ? balance : opening, carryFrom, purchased, receipts};
 }

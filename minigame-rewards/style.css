@@ -94,7 +94,8 @@ summary span {font-size:12px;font-weight:400}
 .data-table th {background:#eef3ee; color:#456353; font-weight:650;white-space:nowrap}
 .data-table :is(th,td):first-child {padding-left:9px}
 #node-breakdown td:first-child {white-space:nowrap;font-variant-numeric:tabular-nums}
-#node-breakdown td:nth-child(3) {font-weight:650;color:var(--green);font-variant-numeric:tabular-nums}
+#node-breakdown td:nth-child(3),
+#node-detail-table:has(#receipt-heading:not([hidden])) td:nth-child(4) {font-weight:650;color:var(--green);font-variant-numeric:tabular-nums;white-space:pre-line}
 #detail-token-summary:not(:empty) {display:block;margin-top:8px;color:var(--green);font-weight:600}
 .ledger {border:1px solid var(--border);padding:12px;border-radius:9px;margin:14px 0}
 .ledger h3 {margin:0}
