@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#154e41">
   <title>2026 圣诞小游戏奖励计算器 · Tools</title>
-  <link rel="stylesheet" href="./style.css?v=4">
+  <link rel="stylesheet" href="./style.css?v=5">
   <link rel="stylesheet" href="./extras.css?v=2">
-  <script type="module" src="./app.js?v=4"></script>
+  <script type="module" src="./app.js?v=5"></script>
 </head>
 <body>
   <header class="masthead"><div class="wrap mast-inner"><a href="../" class="brand" aria-label="返回 Tools 工具集">Tools<span class="brand-dot"></span></a><span class="breadcrumb">/　活动计算器</span></div></header>
@@ -53,11 +53,25 @@
           <details id="nodes-details"><summary>查看节点明细</summary>
             <div class="controls">
               <label class="field">明细范围<select id="scope"><option value="cumulative">累计范围</option><option value="stage">当前范围</option></select></label>
-              <label class="field">当前持有的 token<input id="detail-tokens" type="text" inputmode="numeric" placeholder="输入起始数量" aria-describedby="detail-token-hint detail-token-summary"></label>
+              <label class="field">本表起始 token<input id="detail-tokens" type="text" inputmode="numeric" placeholder="输入起始数量" aria-describedby="detail-token-hint detail-token-summary"></label>
             </div>
-            <p id="detail-token-hint" class="muted">从本表第一行开始逐项扣除消耗，沿途获得的 token 单列在「奖励」中。</p>
+            <section class="ledger" aria-labelledby="ledger-heading">
+              <h3 id="ledger-heading">主线进度与礼包记录</h3>
+              <p class="muted">选即将扣费的主线节点，填购买前实际持有的 token。每买一次可记一笔，余额留空时沿用上一步。</p>
+              <form id="ledger-form">
+                <div class="ledger-fields">
+                  <label class="field">主线位置<select id="ledger-node" required></select></label>
+                  <label class="field">购前实有 token<input id="ledger-before" type="text" inputmode="numeric" placeholder="例如 10"></label>
+                  <label class="field">礼包档位及到账 token<select id="ledger-offer"></select></label>
+                </div>
+                <div class="ledger-actions"><button id="ledger-save" type="submit">保存记录</button><button id="ledger-cancel" type="button" hidden>取消修改</button></div>
+              </form>
+              <p class="muted" id="ledger-message" role="status"></p>
+              <div class="table-wrap"><table class="data-table" aria-label="已保存的主线进度与礼包记录"><thead><tr><th scope="col">记录位置</th><th scope="col">购前实有 token</th><th scope="col">礼包档位及到账量</th></tr></thead><tbody id="ledger-records"></tbody></table></div>
+            </section>
+            <p id="detail-token-hint" class="muted">从本表起始数量逐项扣费。遇到实有余额记录，从记录的数量接算；礼包先到账，节点再扣费。沿途奖励的 token 单列在「奖励」中。</p>
             <output id="detail-token-summary" for="detail-tokens scope"></output>
-            <div class="table-wrap"><table class="data-table"><thead><tr><th scope="col">节点</th><th scope="col">消耗 token</th><th scope="col">剩余 token</th><th scope="col">奖励</th></tr></thead><tbody id="node-breakdown"></tbody></table></div>
+            <div class="table-wrap"><table class="data-table" id="node-detail-table"><thead><tr><th scope="col">节点</th><th scope="col">消耗 token</th><th scope="col">剩余 token</th><th scope="col">奖励</th><th scope="col" class="ledger-column" hidden>记录位置</th><th scope="col" class="ledger-column" hidden>购前实有 token</th><th scope="col" class="ledger-column" hidden>礼包档位及到账量</th></tr></thead><tbody id="node-breakdown"></tbody></table></div>
           </details>
         </section>
       </div>

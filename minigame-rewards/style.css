@@ -96,7 +96,18 @@ summary span {font-size:12px;font-weight:400}
 #node-breakdown td:first-child {white-space:nowrap;font-variant-numeric:tabular-nums}
 #node-breakdown td:nth-child(3) {font-weight:650;color:var(--green);font-variant-numeric:tabular-nums}
 #detail-token-summary:not(:empty) {display:block;margin-top:8px;color:var(--green);font-weight:600}
+.ledger {border:1px solid var(--border);padding:12px;border-radius:9px;margin:14px 0}
+.ledger h3 {margin:0}
+.ledger-fields {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ledger-actions {display:flex;gap:8px;margin:10px 0}
+.ledger button {background:#f0f4ef;color:var(--green);border:1px solid var(--border);border-radius:6px;padding:5px 9px}
+#ledger-save {background:var(--green);color:white}
+#ledger-records button {font-size:12px;margin:3px}
+#node-breakdown td:nth-child(n+5) {white-space:pre-line;font-variant-numeric:tabular-nums}
+#node-detail-table:has(.ledger-column:not([hidden])) {min-width:660px}
 @media(max-width:480px) {
+  .ledger-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ledger-fields>.field:last-child {grid-column:1/-1}
   #nodes-details .data-table :is(th,td) {padding:8px 5px}
   #nodes-details .data-table th {white-space:normal}
 }

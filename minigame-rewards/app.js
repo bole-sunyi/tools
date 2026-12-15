@@ -1,5 +1,7 @@
 import {nodeData, summarizeNodes, directRouteTo, stageRewards, treeRewards, lottery, dailyTasks, offers, initialOffer} from './game-model.js?v=3';
 import {mountExtras} from './extras-ui.js?v=2';
+import {mountLedger} from './purchase-ledger.js';
+import {projectBalances} from './token-balances.js';
 
 const byId = id => document.getElementById(id);
 const format = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 6}).format;
@@ -187,32 +189,41 @@ function picker() {
     target.append(label);
   }
 }
-function renderNodeDetails(result) {
+function renderNodeDetails(result, routeNodes) {
   const input = byId('detail-tokens');
   const raw = input.value.trim().replaceAll('，', ',');
   const start = /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(raw) ? Number(raw.replaceAll(',', '')) : NaN;
   const valid = Number.isSafeInteger(start);
   input.setAttribute('aria-invalid', String(raw !== '' && !valid));
 
-  let spent = 0;
-  rows(byId('node-breakdown'), result.nodes.map(node => {
-    spent += node.tokens;
-    const remaining = start - spent;
-    const balance = !valid ? '—' : remaining < 0 ? '缺 ' + format(-remaining) : format(remaining);
-    return [
-      (node.path === 'main' ? '主线 ' : '支线 ') + node.id, format(node.tokens), balance,
-      Object.entries(node.rewards).map(([k,v]) => rewardText(k,v)).join('、') || '—'
+  const plan = projectBalances(result.nodes, routeNodes, ledger.getRecords(), valid ? start : null);
+  const showEntries = plan.lines.some(line => line.entries.length);
+  for (const th of document.querySelectorAll('#node-detail-table .ledger-column')) th.hidden = !showEntries;
+  rows(byId('node-breakdown'), plan.lines.map(({node, entries, balance}) => {
+    const row = [
+      (node.path === 'main' ? '主线 ' : '支线 ') + node.id, format(node.tokens),
+      balance === null ? '—' : balance < 0 ? '缺 ' + format(-balance) : format(balance),
+      Object.entries(node.rewards).map(([k,v]) => rewardText(k,v)).join('、') || '—',
     ];
+    if (showEntries) row.push(
+      entries.length ? '主线 ' + node.id : '—',
+      entries.map(e => e.before === null ? '沿用' : format(e.before)).join('\n') || '—',
+      entries.map(e => e.price === null ? '仅记录余额' : '$' + e.price.toFixed(2) + '（+' + format(e.tokens) + '）').join('\n') || '—'
+    );
+    return row;
   }));
-  let summary = '';
-  if (valid) {
-    const end = start - spent;
-    summary = '本范围共消耗 ' + format(spent) + ' 个 token，'
-      + (end < 0 ? '还缺 ' + format(-end) : '走完剩余 ' + format(end)) + ' 个。';
-  } else if (raw !== '') {
-    summary = '请输入有效的非负整数。';
+  const summary = [];
+  if (raw !== '' && !valid) summary.push('起始 token 请输入有效的非负整数。');
+  if (plan.carryFrom) summary.push('已从主线 ' + plan.carryFrom + ' 的实有余额接算。');
+  if (plan.hasRecords) summary.push('支线按分叉位置计入。');
+  if (plan.end !== null || plan.purchased > 0n) {
+    let text = '本范围共消耗 ' + format(result.tokens) + ' 个 token，';
+    if (plan.purchased > 0n) text += '礼包到账 ' + format(plan.purchased) + ' 个，';
+    if (plan.end === null) text += '填写起始或购前余额可算出剩余数量。';
+    else text += (plan.end < 0 ? '还缺 ' + format(-plan.end) : '走完剩余 ' + format(plan.end)) + ' 个。';
+    summary.push(text);
   }
-  byId('detail-token-summary').textContent = summary;
+  byId('detail-token-summary').textContent = summary.join(' ');
 }
 function renderRoute() {
   const mode = byId('mode').value;
@@ -253,7 +264,7 @@ function renderRoute() {
   byId('route-note').textContent = mode === 'stage' && route === 'required'
     ? '支线按表内必走标记统计。未标记的支线火把、气球可在自选节点中核对。' : '';
   if (byId('nodes-details').open) {
-    renderNodeDetails(byId('scope').value === 'stage' ? current : total);
+    renderNodeDetails(byId('scope').value === 'stage' ? current : total, total.nodes);
   }
 }
 function renderSideRewards() {
@@ -290,6 +301,22 @@ function renderTokens() {
   else byId('offer-result').textContent = '该价格低于此账号的初始档位。';
 }
 const refreshExtras = mountExtras({pass:byId('pass'),collection:byId('collection')},{coinRate,coinText,format,rlv});
+const ledger = mountLedger({
+  onChange:renderRoute,
+  onLocate(nodeId) {
+    stage = nodeData.find(node => node.id === nodeId).stage;
+    byId('mode').value = 'stage';
+    byId('scope').value = 'stage';
+    if (byId('route').value === 'side') byId('route').value = 'main';
+    refresh();
+    const row = Array.from(byId('node-breakdown').rows).find(row => row.cells[0].textContent === '主线 ' + nodeId);
+    if (row) {
+      row.tabIndex = -1;
+      row.focus();
+      row.scrollIntoView({block:'center', inline:'nearest'});
+    }
+  },
+});
 function refresh() {
   const invalid = byId('rate').value.trim() !== '' && !rateParts();
   byId('rate').setAttribute('aria-invalid',String(invalid));
