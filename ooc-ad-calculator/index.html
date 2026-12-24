@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OOC 广告地块计算器</title>
+  <link rel="stylesheet" href="../assets/common.css">
+  <style>
+    .calculator-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin: 24px 0;
+    }
+
+    .field {
+      min-width: 0;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 4px 0 24px;
+    }
+
+    .result {
+      padding: 20px;
+      border-radius: 16px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+    }
+
+    .result.hidden {
+      display: none;
+    }
+
+    .result h2 {
+      margin: 0 0 16px;
+      font-size: 22px;
+      color: #1e3a8a;
+    }
+
+    .result-main {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .result-card {
+      padding: 16px;
+      border-radius: 12px;
+      background: #fff;
+      border: 1px solid #dbeafe;
+    }
+
+    .result-card .label {
+      color: #64748b;
+      font-size: 14px;
+    }
+
+    .result-card .value {
+      display: block;
+      margin-top: 6px;
+      font-size: 28px;
+      font-weight: 800;
+      color: #1d4ed8;
+    }
+
+    .result-detail {
+      margin: 0;
+      color: #334155;
+      line-height: 1.7;
+    }
+
+    .result-detail strong {
+      color: #0f172a;
+    }
+
+    .warning {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      color: #9a3412;
+      line-height: 1.6;
+    }
+
+    .rule-box {
+      margin-top: 24px;
+      padding: 18px 20px;
+      border-radius: 14px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+
+    .rule-box h2 {
+      margin: 0 0 10px;
+      font-size: 18px;
+    }
+
+    .rule-box ul {
+      margin: 8px 0 0;
+      padding-left: 22px;
+      color: #475569;
+      line-height: 1.8;
+    }
+
+    .error {
+      margin: 0 0 16px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      color: #991b1b;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+    }
+
+    .error.hidden {
+      display: none;
+    }
+
+    @media (max-width: 720px) {
+      .calculator-grid,
+      .result-main {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="../">Tools</a>
+      <a href="../ooc-ad-calculator/" class="active">OOC 广告地块</a>
+      <a href="../ultimate-survivor/">Survivor 计算器</a>
+      <a href="../webshop-lucky-chest/">网店免单抽奖</a>
+      <a href="../minigame-rewards/">圣诞小游戏奖励</a>
+    </div>
+  </nav>
+
+  <div class="page-wrap">
+    <main>
+      <h1>OOC 广告地块计算器</h1>
+      <p class="desc">输入当前地址所属区域、OOC 显示的单块地块金币数和账号的一刀金币数，计算本次广告对应的地块数量。</p>
+
+      <div class="calculator-grid">
+        <div class="field">
+          <label for="segment">当前地块所属区域</label>
+          <select id="segment">
+            <option value="front">前80%地址（位置 &lt; 80%）</option>
+            <option value="back">后20%地址（位置 &gt;= 80%）</option>
+          </select>
+          <p class="field-tip">刚好到80%的地址按后20%计算。</p>
+        </div>
+
+        <div class="field">
+          <label for="oocCoins">当前 OOC 弹出的金币数量</label>
+          <input id="oocCoins" type="number" min="0.000001" step="any" inputmode="decimal" placeholder="例如 800">
+          <p class="field-tip">这里按当前单块地块的金币价格计算。</p>
+        </div>
+
+        <div class="field">
+          <label for="coinsPerDollar">当前账号 1 刀对应金币数量</label>
+          <input id="coinsPerDollar" type="number" min="0.000001" step="any" inputmode="decimal" placeholder="例如 1000">
+          <p class="field-tip">例如 1刀 = 1000金币。</p>
+        </div>
+      </div>
+
+      <div id="error" class="error hidden" role="alert"></div>
+
+      <div class="actions">
+        <button id="calculate" class="primary" type="button">计算</button>
+        <button id="reset" class="secondary" type="button">清空</button>
+      </div>
+
+      <section id="result" class="result hidden" aria-live="polite">
+        <h2 id="resultTitle">计算结果</h2>
+        <div class="result-main">
+          <div class="result-card">
+            <span class="label">单块地块价格</span>
+            <span id="unitPrice" class="value">-</span>
+          </div>
+          <div class="result-card">
+            <span class="label">本次可解锁地块</span>
+            <span id="plots" class="value">-</span>
+          </div>
+        </div>
+        <p id="formula" class="result-detail"></p>
+        <p id="adCount" class="result-detail"></p>
+        <div id="warning" class="warning hidden"></div>
+      </section>
+
+      <section class="rule-box">
+        <h2>计算规则</h2>
+        <ul>
+          <li>前80%地址按2刀计算地块数量，向上取整，最少1块，最多5块。</li>
+          <li>后20%地址按3刀计算地块数量，向上取整，最少1块，最多5块。</li>
+          <li>后20%地址的单块价格超过3刀时，按价格表计算完成1块需要看的广告次数。</li>
+          <li>本页面把“OOC弹出的金币数量”作为当前单块地块价格来换算。</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const segmentInput = document.getElementById('segment');
+    const oocCoinsInput = document.getElementById('oocCoins');
+    const coinsPerDollarInput = document.getElementById('coinsPerDollar');
+    const errorBox = document.getElementById('error');
+    const resultBox = document.getElementById('result');
+    const resultTitle = document.getElementById('resultTitle');
+    const unitPrice = document.getElementById('unitPrice');
+    const plots = document.getElementById('plots');
+    const formula = document.getElementById('formula');
+    const adCount = document.getElementById('adCount');
+    const warning = document.getElementById('warning');
+
+    function clamp(value, min, max) {
+      return Math.min(Math.max(value, min), max);
+    }
+
+    function formatNumber(value, digits = 4) {
+      return value.toLocaleString('zh-CN', {
+        maximumFractionDigits: digits
+      });
+    }
+
+    function adCountForExpensivePlot(price) {
+      if (price < 5) return 1;
+      if (price < 8) return 2;
+      if (price < 11) return 3;
+      if (price < 15) return 4;
+      return 5;
+    }
+
+    function showError(message) {
+      errorBox.textContent = message;
+      errorBox.classList.remove('hidden');
+      resultBox.classList.add('hidden');
+    }
+
+    function calculate() {
+      const oocCoins = Number(oocCoinsInput.value);
+      const coinsPerDollar = Number(coinsPerDollarInput.value);
+
+      if (!Number.isFinite(oocCoins) || oocCoins <= 0) {
+        showError('请输入大于0的 OOC 金币数量。');
+        return;
+      }
+      if (!Number.isFinite(coinsPerDollar) || coinsPerDollar <= 0) {
+        showError('请输入大于0的一刀金币数量。');
+        return;
+      }
+
+      const price = oocCoins / coinsPerDollar;
+      const base = segmentInput.value === 'front' ? 2 : 3;
+      const rawPlots = base / price;
+
+      errorBox.classList.add('hidden');
+      resultBox.classList.remove('hidden');
+      warning.classList.add('hidden');
+      unitPrice.textContent = `${formatNumber(price)} 刀`;
+      adCount.textContent = '';
+
+      if (segmentInput.value === 'front') {
+        const calculatedPlots = clamp(Math.ceil(rawPlots), 1, 5);
+        plots.textContent = `${calculatedPlots} 块`;
+        resultTitle.textContent = '前80%地址计算结果';
+        formula.innerHTML = `按 <strong>2 ÷ ${formatNumber(price)} = ${formatNumber(rawPlots)}</strong> 计算，向上取整并限制在1～5块。`;
+        return;
+      }
+
+      if (rawPlots >= 1) {
+        const calculatedPlots = clamp(Math.ceil(rawPlots), 1, 5);
+        plots.textContent = `${calculatedPlots} 块`;
+        resultTitle.textContent = '后20%地址计算结果';
+        formula.innerHTML = `按 <strong>3 ÷ ${formatNumber(price)} = ${formatNumber(rawPlots)}</strong> 计算，向上取整并限制在1～5块。`;
+        return;
+      }
+
+      const requiredAds = adCountForExpensivePlot(price);
+      plots.textContent = '1 块';
+      resultTitle.textContent = '后20%地址计算结果';
+      formula.innerHTML = `单块价格 ${formatNumber(price)} 刀超过3刀，不能按“每次广告几块”计算，改用广告次数表。`;
+      adCount.innerHTML = `完成1块地块需要看广告 <strong>${requiredAds} 次</strong>。`;
+      warning.textContent = '这里的“1块”表示完成一次完整解锁。实际需要连续看上面显示的广告次数。';
+      warning.classList.remove('hidden');
+    }
+
+    function reset() {
+      oocCoinsInput.value = '';
+      coinsPerDollarInput.value = '';
+      segmentInput.value = 'front';
+      errorBox.classList.add('hidden');
+      resultBox.classList.add('hidden');
+    }
+
+    document.getElementById('calculate').addEventListener('click', calculate);
+    document.getElementById('reset').addEventListener('click', reset);
+    [segmentInput, oocCoinsInput, coinsPerDollarInput].forEach((input) => {
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') calculate();
+      });
+    });
+  </script>
+</body>
+</html>
