@@ -206,11 +206,6 @@
           <p class="field-tip">数值配置图为1刀=100,000金币。</p>
         </div>
 
-        <div class="field">
-          <label for="packageAds">广告版礼包领奖所需有效广告次数</label>
-          <input id="packageAds" type="number" min="1" step="1" inputmode="numeric" value="5">
-          <p class="field-tip">策划需求当前写的是累计有效观看5次。</p>
-        </div>
       </div>
 
       <h2 class="section-title">OOC后续地块单价</h2>
@@ -254,16 +249,16 @@
         <h2 id="resultTitle">计算结果</h2>
         <div class="result-main">
           <div class="result-card">
-            <span class="label">本次一次广告可以解锁</span>
+            <span class="label">本次可以解锁地块</span>
             <span id="plotsPerAd" class="value">-</span>
           </div>
           <div class="result-card">
-            <span class="label">地块规则对应看广告</span>
+            <span class="label">本次看广告次数</span>
             <span id="landAds" class="value">-</span>
           </div>
           <div class="result-card">
-            <span class="label">广告版礼包领奖需要有效广告</span>
-            <span id="packageAdsResult" class="value">-</span>
+            <span class="label">累计判断金额</span>
+            <span id="cumulativeAmount" class="value">-</span>
           </div>
         </div>
         <p id="formula" class="result-detail"></p>
@@ -289,7 +284,7 @@
           <li>前80%地址以2刀为累计目标，后20%地址以3刀为累计目标。</li>
           <li>从OOC后的第1块开始累加，达到目标后，一次广告推进当前累计的地块数，最多5块。</li>
           <li>后20%如果第1块地块价格达到3刀以上，按价格表取广告次数，推进1块。</li>
-          <li>广告版礼包需要累计有效观看5次后自动发奖，这个次数和地块规则里的广告次数分开显示。</li>
+          <li>策划文档中的5次有效广告是广告礼包领奖条件，不作为本次数值计算的输入。</li>
           <li>广告可播放、每日上限、倒计时和发奖记录属于策划流程，当前计算器只计算数值结果。</li>
         </ul>
       </section>
@@ -299,14 +294,13 @@
   <script>
     const segmentInput = document.getElementById('segment');
     const coinsPerDollarInput = document.getElementById('coinsPerDollar');
-    const packageAdsInput = document.getElementById('packageAds');
     const plotInputs = [1, 2, 3, 4, 5].map((n) => document.getElementById(`plot${n}`));
     const errorBox = document.getElementById('error');
     const resultBox = document.getElementById('result');
     const resultTitle = document.getElementById('resultTitle');
     const plotsPerAd = document.getElementById('plotsPerAd');
     const landAds = document.getElementById('landAds');
-    const packageAdsResult = document.getElementById('packageAdsResult');
+    const cumulativeAmount = document.getElementById('cumulativeAmount');
     const formula = document.getElementById('formula');
     const landAdDetail = document.getElementById('landAdDetail');
     const warning = document.getElementById('warning');
@@ -375,15 +369,10 @@
 
     function calculate() {
       const coinsPerDollar = Number(coinsPerDollarInput.value);
-      const packageAds = Number(packageAdsInput.value);
       let prices;
 
       if (!Number.isFinite(coinsPerDollar) || coinsPerDollar <= 0) {
         showError('1刀对应金币数量必须是大于0的数字。');
-        return;
-      }
-      if (!Number.isInteger(packageAds) || packageAds < 1) {
-        showError('广告版礼包领奖次数必须是大于等于1的整数。');
         return;
       }
       try {
@@ -437,13 +426,13 @@
       resultTitle.textContent = title;
       plotsPerAd.textContent = `${plots} 块`;
       landAds.textContent = `${landAdCount} 次`;
-      packageAdsResult.textContent = `${packageAds} 次`;
+      cumulativeAmount.textContent = `${formatNumber(accumulated)} 刀`;
       formula.textContent = explanation;
       landAdDetail.textContent = highPriceBranch
         ? '这里的广告次数来自后20%价格表。'
-        : '这里的广告次数表示本次地块规则的一次推进所需广告，广告版礼包的领奖次数单独显示。';
+        : '这里的广告次数表示本次地块规则的一次推进所需广告，广告礼包领奖条件不参与本次数值计算。';
       if (highPriceBranch) {
-        warning.textContent = '广告版礼包仍需累计有效观看配置次数后自动领奖，本次地块价格表只决定推进1块所需广告次数。';
+        warning.textContent = '本次看广告次数来自后20%价格表，完成1块地块后结束本次数值判断。';
         warning.classList.remove('hidden');
       }
       renderRows(prices, coinsPerDollar, stopIndex, threshold, highPriceBranch);
@@ -452,7 +441,6 @@
     function reset() {
       segmentInput.value = 'front';
       coinsPerDollarInput.value = '100000';
-      packageAdsInput.value = '5';
       plotInputs.forEach((input) => { input.value = ''; });
       errorBox.classList.add('hidden');
       resultBox.classList.add('hidden');
@@ -460,7 +448,7 @@
 
     document.getElementById('calculate').addEventListener('click', calculate);
     document.getElementById('reset').addEventListener('click', reset);
-    [segmentInput, coinsPerDollarInput, packageAdsInput, ...plotInputs].forEach((input) => {
+    [segmentInput, coinsPerDollarInput, ...plotInputs].forEach((input) => {
       input.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') calculate();
       });
