@@ -8,9 +8,16 @@
   <style>
     .calculator-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px;
       margin: 24px 0;
+    }
+
+    .plot-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin: 16px 0 24px;
     }
 
     .field {
@@ -78,6 +85,33 @@
       color: #0f172a;
     }
 
+    .sum-table {
+      width: 100%;
+      margin-top: 18px;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .sum-table th,
+    .sum-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+    }
+
+    .sum-table th {
+      color: #475569;
+      background: #f8fafc;
+      font-size: 14px;
+    }
+
+    .sum-table .hit {
+      color: #166534;
+      font-weight: 700;
+    }
+
     .warning {
       margin-top: 14px;
       padding: 12px 14px;
@@ -126,6 +160,16 @@
       .result-main {
         grid-template-columns: 1fr;
       }
+
+      .plot-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 480px) {
+      .plot-grid {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
@@ -143,8 +187,9 @@
   <div class="page-wrap">
     <main>
       <h1>OOC 广告地块计算器</h1>
-      <p class="desc">输入当前地址所属区域、当前单块地块价格和账号的一刀金币数，计算一次广告对应的地块数量。</p>
+      <p class="desc">按照 OOC 后面第1～5块地的实际单价逐块累加，计算一次广告推进几块地，以及地块规则对应的广告次数。</p>
 
+      <h2 class="section-title">数值配置</h2>
       <div class="calculator-grid">
         <div class="field">
           <label for="segment">当前地块所属区域</label>
@@ -156,21 +201,45 @@
         </div>
 
         <div class="field">
-          <label for="plotPriceCoins">当前单块地块价格（金币）</label>
-          <input id="plotPriceCoins" type="number" min="0.000001" step="any" inputmode="decimal" placeholder="例如 150000">
-          <p class="field-tip">填写当前这个地块本身的金币价值。OOC广告奖励金币不填在这里。</p>
+          <label for="coinsPerDollar">1刀对应金币数量</label>
+          <input id="coinsPerDollar" type="number" min="0.000001" step="any" inputmode="decimal" value="100000">
+          <p class="field-tip">数值配置图为1刀=100,000金币。</p>
         </div>
 
         <div class="field">
-          <label for="coinsPerDollar">当前账号 1 刀对应金币数量</label>
-          <input id="coinsPerDollar" type="number" min="0.000001" step="any" inputmode="decimal" placeholder="例如 1000">
-          <p class="field-tip">例如 1刀 = 1000金币。</p>
+          <label for="packageAds">广告版礼包领奖所需有效广告次数</label>
+          <input id="packageAds" type="number" min="1" step="1" inputmode="numeric" value="5">
+          <p class="field-tip">策划需求当前写的是累计有效观看5次。</p>
         </div>
+      </div>
 
+      <h2 class="section-title">OOC后续地块单价</h2>
+      <p class="desc">按建设顺序填写金币价格。第1块必填，后面的地块按需要填写，最多填写5块。页面会自动换算成刀并累加。</p>
+      <div class="plot-grid">
         <div class="field">
-          <label for="targetPlots">目标解锁地块数</label>
-          <input id="targetPlots" type="number" min="1" step="1" inputmode="numeric" value="1">
-          <p class="field-tip">填1就是计算完成1块需要看几次广告。</p>
+          <label for="plot1">第1块单价（金币）</label>
+          <input id="plot1" type="number" min="0.000001" step="any" inputmode="decimal" placeholder="例如 10000">
+          <p class="field-tip">0.1刀示例</p>
+        </div>
+        <div class="field">
+          <label for="plot2">第2块单价（金币）</label>
+          <input id="plot2" type="number" min="0.000001" step="any" inputmode="decimal" placeholder="例如 30000">
+          <p class="field-tip">0.3刀示例</p>
+        </div>
+        <div class="field">
+          <label for="plot3">第3块单价（金币）</label>
+          <input id="plot3" type="number" min="0.000001" step="any" inputmode="decimal" placeholder="例如 80000">
+          <p class="field-tip">0.8刀示例</p>
+        </div>
+        <div class="field">
+          <label for="plot4">第4块单价（金币）</label>
+          <input id="plot4" type="number" min="0.000001" step="any" inputmode="decimal" placeholder="例如 150000">
+          <p class="field-tip">1.5刀示例</p>
+        </div>
+        <div class="field">
+          <label for="plot5">第5块单价（金币）</label>
+          <input id="plot5" type="number" min="0.000001" step="any" inputmode="decimal" placeholder="例如 400000">
+          <p class="field-tip">4刀示例</p>
         </div>
       </div>
 
@@ -185,32 +254,43 @@
         <h2 id="resultTitle">计算结果</h2>
         <div class="result-main">
           <div class="result-card">
-            <span class="label">单块地块价格折算</span>
-            <span id="unitPrice" class="value">-</span>
+            <span class="label">本次一次广告可以解锁</span>
+            <span id="plotsPerAd" class="value">-</span>
           </div>
           <div class="result-card">
-            <span id="plotLabel" class="label">一次广告解锁地块</span>
-            <span id="plots" class="value">-</span>
+            <span class="label">地块规则对应看广告</span>
+            <span id="landAds" class="value">-</span>
           </div>
           <div class="result-card">
-            <span class="label">目标所需广告次数</span>
-            <span id="requiredAds" class="value">-</span>
+            <span class="label">广告版礼包领奖需要有效广告</span>
+            <span id="packageAdsResult" class="value">-</span>
           </div>
         </div>
         <p id="formula" class="result-detail"></p>
-        <p id="adCount" class="result-detail"></p>
+        <p id="landAdDetail" class="result-detail"></p>
         <div id="warning" class="warning hidden"></div>
+        <table class="sum-table">
+          <thead>
+            <tr>
+              <th>地块</th>
+              <th>单价（金币）</th>
+              <th>单价（刀）</th>
+              <th>累计（刀）</th>
+              <th>判断</th>
+            </tr>
+          </thead>
+          <tbody id="sumRows"></tbody>
+        </table>
       </section>
 
       <section class="rule-box">
         <h2>计算规则</h2>
         <ul>
-          <li>前80%地址按2刀计算地块数量，向上取整，最少1块，最多5块。</li>
-          <li>后20%地址按3刀计算地块数量，向上取整，最少1块，最多5块。</li>
-          <li>后20%地址的单块地块价格超过3刀时，按价格表计算完成1块需要看的广告次数。</li>
-          <li>先把单块地块金币价格除以账号1刀金币数，换算成刀，再按2刀或3刀规则计算。</li>
-          <li>目标地块数为1时，结果就是完成1块地需要看几次广告。</li>
-          <li>OOC弹窗显示的看广告奖励金币，只有在它恰好等于单块地块价值时才可以填入价格字段。</li>
+          <li>前80%地址以2刀为累计目标，后20%地址以3刀为累计目标。</li>
+          <li>从OOC后的第1块开始累加，达到目标后，一次广告推进当前累计的地块数，最多5块。</li>
+          <li>后20%如果第1块地块价格达到3刀以上，按价格表取广告次数，推进1块。</li>
+          <li>广告版礼包需要累计有效观看5次后自动发奖，这个次数和地块规则里的广告次数分开显示。</li>
+          <li>广告可播放、每日上限、倒计时和发奖记录属于策划流程，当前计算器只计算数值结果。</li>
         </ul>
       </section>
     </main>
@@ -218,28 +298,22 @@
 
   <script>
     const segmentInput = document.getElementById('segment');
-    const plotPriceCoinsInput = document.getElementById('plotPriceCoins');
     const coinsPerDollarInput = document.getElementById('coinsPerDollar');
-    const targetPlotsInput = document.getElementById('targetPlots');
+    const packageAdsInput = document.getElementById('packageAds');
+    const plotInputs = [1, 2, 3, 4, 5].map((n) => document.getElementById(`plot${n}`));
     const errorBox = document.getElementById('error');
     const resultBox = document.getElementById('result');
     const resultTitle = document.getElementById('resultTitle');
-    const unitPrice = document.getElementById('unitPrice');
-    const plotLabel = document.getElementById('plotLabel');
-    const plots = document.getElementById('plots');
-    const requiredAds = document.getElementById('requiredAds');
+    const plotsPerAd = document.getElementById('plotsPerAd');
+    const landAds = document.getElementById('landAds');
+    const packageAdsResult = document.getElementById('packageAdsResult');
     const formula = document.getElementById('formula');
-    const adCount = document.getElementById('adCount');
+    const landAdDetail = document.getElementById('landAdDetail');
     const warning = document.getElementById('warning');
-
-    function clamp(value, min, max) {
-      return Math.min(Math.max(value, min), max);
-    }
+    const sumRows = document.getElementById('sumRows');
 
     function formatNumber(value, digits = 4) {
-      return value.toLocaleString('zh-CN', {
-        maximumFractionDigits: digits
-      });
+      return value.toLocaleString('zh-CN', { maximumFractionDigits: digits });
     }
 
     function adCountForExpensivePlot(plotPriceInDollars) {
@@ -256,83 +330,137 @@
       resultBox.classList.add('hidden');
     }
 
+    function readPlotPrices() {
+      const values = plotInputs.map((input) => input.value.trim());
+      const firstBlank = values.findIndex((value) => value === '');
+      const count = firstBlank === -1 ? values.length : firstBlank;
+      if (count === 0) {
+        throw new Error('请至少填写OOC后的第1块地块价格。');
+      }
+      if (values.slice(count).some((value) => value !== '')) {
+        throw new Error('请按第1块到第5块的顺序填写地块价格，中间不要留空。');
+      }
+      const prices = values.slice(0, count).map(Number);
+      if (prices.some((value) => !Number.isFinite(value) || value <= 0)) {
+        throw new Error('地块价格必须全部是大于0的数字。');
+      }
+      return prices;
+    }
+
+    function renderRows(prices, coinsPerDollar, stopIndex, threshold, highPriceBranch) {
+      let accumulated = 0;
+      sumRows.innerHTML = '';
+      prices.forEach((price, index) => {
+        accumulated += price / coinsPerDollar;
+        const row = document.createElement('tr');
+        const isStop = index === stopIndex;
+        const judgment = highPriceBranch && index === 0
+          ? '第1块达到3刀，按价格表'
+          : isStop
+            ? `累计达到${threshold}刀，停止累加`
+            : index < stopIndex
+              ? '继续累加'
+              : '已超出本次判断范围';
+        if (isStop || (highPriceBranch && index === 0)) row.className = 'hit';
+        row.innerHTML = `
+          <td>第${index + 1}块</td>
+          <td>${formatNumber(price)}</td>
+          <td>${formatNumber(price / coinsPerDollar)}刀</td>
+          <td>${formatNumber(accumulated)}刀</td>
+          <td>${judgment}</td>
+        `;
+        sumRows.appendChild(row);
+      });
+    }
+
     function calculate() {
-      const plotPriceCoins = Number(plotPriceCoinsInput.value);
       const coinsPerDollar = Number(coinsPerDollarInput.value);
-      const targetPlots = Number(targetPlotsInput.value);
+      const packageAds = Number(packageAdsInput.value);
+      let prices;
 
-      if (!Number.isFinite(plotPriceCoins) || plotPriceCoins <= 0) {
-        showError('请输入大于0的单块地块价格金币数。');
-        return;
-      }
       if (!Number.isFinite(coinsPerDollar) || coinsPerDollar <= 0) {
-        showError('请输入大于0的一刀金币数量。');
+        showError('1刀对应金币数量必须是大于0的数字。');
         return;
       }
-      if (!Number.isInteger(targetPlots) || targetPlots < 1) {
-        showError('目标解锁地块数请输入大于等于1的整数。');
+      if (!Number.isInteger(packageAds) || packageAds < 1) {
+        showError('广告版礼包领奖次数必须是大于等于1的整数。');
+        return;
+      }
+      try {
+        prices = readPlotPrices();
+      } catch (error) {
+        showError(error.message);
         return;
       }
 
-      const plotPriceInDollars = plotPriceCoins / coinsPerDollar;
-      const base = segmentInput.value === 'front' ? 2 : 3;
-      const rawPlots = base / plotPriceInDollars;
+      const isFront = segmentInput.value === 'front';
+      const threshold = isFront ? 2 : 3;
+      const firstPriceInDollars = prices[0] / coinsPerDollar;
+      const highPriceBranch = !isFront && firstPriceInDollars >= 3;
+      let accumulated = 0;
+      let stopIndex = -1;
+
+      for (let i = 0; i < prices.length; i += 1) {
+        accumulated += prices[i] / coinsPerDollar;
+        if (accumulated >= threshold) {
+          stopIndex = i;
+          break;
+        }
+      }
+
+      if (!highPriceBranch && stopIndex === -1 && prices.length < 5) {
+        showError(`当前累计还没有达到${threshold}刀，请继续填写后续地块价格，最多需要填写5块。`);
+        return;
+      }
+      if (stopIndex === -1) stopIndex = prices.length - 1;
+
+      let plots = stopIndex + 1;
+      let landAdCount = 1;
+      let title = isFront ? '前80%地址计算结果' : '后20%地址计算结果';
+      let explanation;
+
+      if (highPriceBranch) {
+        plots = 1;
+        landAdCount = adCountForExpensivePlot(firstPriceInDollars);
+        title = '后20%高价地块计算结果';
+        explanation = `第1块地价格为${formatNumber(firstPriceInDollars)}刀，达到3刀，按价格表需要看${landAdCount}次广告推进1块。`;
+      } else {
+        const limitText = stopIndex === 4 && accumulated < threshold
+          ? '5块仍未达到目标，按最多5块处理。'
+          : `累计${formatNumber(accumulated)}刀，达到${threshold}刀目标。`;
+        explanation = `${limitText}一次广告推进${plots}块地。`;
+      }
 
       errorBox.classList.add('hidden');
       resultBox.classList.remove('hidden');
       warning.classList.add('hidden');
-      unitPrice.textContent = `${formatNumber(plotPriceInDollars)} 刀`;
-      adCount.textContent = '';
-      requiredAds.textContent = '-';
-
-      if (segmentInput.value === 'front') {
-        const calculatedPlots = clamp(Math.ceil(rawPlots), 1, 5);
-        const adsNeeded = Math.ceil(targetPlots / calculatedPlots);
-        plotLabel.textContent = '一次广告解锁地块';
-        plots.textContent = `${calculatedPlots} 块`;
-        requiredAds.textContent = `${adsNeeded} 次`;
-        resultTitle.textContent = '前80%地址计算结果';
-        formula.innerHTML = `按 <strong>2 ÷ ${formatNumber(plotPriceInDollars)} = ${formatNumber(rawPlots)}</strong> 计算，向上取整并限制在1～5块。`;
-        adCount.innerHTML = `目标 ${targetPlots} 块地，需要看广告 <strong>${adsNeeded} 次</strong>。`;
-        return;
+      resultTitle.textContent = title;
+      plotsPerAd.textContent = `${plots} 块`;
+      landAds.textContent = `${landAdCount} 次`;
+      packageAdsResult.textContent = `${packageAds} 次`;
+      formula.textContent = explanation;
+      landAdDetail.textContent = highPriceBranch
+        ? '这里的广告次数来自后20%价格表。'
+        : '这里的广告次数表示本次地块规则的一次推进所需广告，广告版礼包的领奖次数单独显示。';
+      if (highPriceBranch) {
+        warning.textContent = '广告版礼包仍需累计有效观看配置次数后自动领奖，本次地块价格表只决定推进1块所需广告次数。';
+        warning.classList.remove('hidden');
       }
-
-      if (rawPlots >= 1) {
-        const calculatedPlots = clamp(Math.ceil(rawPlots), 1, 5);
-        const adsNeeded = Math.ceil(targetPlots / calculatedPlots);
-        plotLabel.textContent = '一次广告解锁地块';
-        plots.textContent = `${calculatedPlots} 块`;
-        requiredAds.textContent = `${adsNeeded} 次`;
-        resultTitle.textContent = '后20%地址计算结果';
-        formula.innerHTML = `按 <strong>3 ÷ ${formatNumber(plotPriceInDollars)} = ${formatNumber(rawPlots)}</strong> 计算，向上取整并限制在1～5块。`;
-        adCount.innerHTML = `目标 ${targetPlots} 块地，需要看广告 <strong>${adsNeeded} 次</strong>。`;
-        return;
-      }
-
-      const adsPerPlot = adCountForExpensivePlot(plotPriceInDollars);
-      const adsNeeded = targetPlots * adsPerPlot;
-      plotLabel.textContent = '完成一块地需要';
-      plots.textContent = '1 块';
-      requiredAds.textContent = `${adsNeeded} 次`;
-      resultTitle.textContent = '后20%地址计算结果';
-      formula.innerHTML = `单块地块价格折算为 ${formatNumber(plotPriceInDollars)} 刀，超过3刀，改用广告次数表。`;
-      adCount.innerHTML = `目标 ${targetPlots} 块地，每块需要看广告 <strong>${adsPerPlot} 次</strong>，合计 <strong>${adsNeeded} 次</strong>。`;
-      warning.textContent = '高价地块按价格表计算广告次数，目标地块数会乘以每块所需次数。';
-      warning.classList.remove('hidden');
+      renderRows(prices, coinsPerDollar, stopIndex, threshold, highPriceBranch);
     }
 
     function reset() {
-      plotPriceCoinsInput.value = '';
-      coinsPerDollarInput.value = '';
-      targetPlotsInput.value = '1';
       segmentInput.value = 'front';
+      coinsPerDollarInput.value = '100000';
+      packageAdsInput.value = '5';
+      plotInputs.forEach((input) => { input.value = ''; });
       errorBox.classList.add('hidden');
       resultBox.classList.add('hidden');
     }
 
     document.getElementById('calculate').addEventListener('click', calculate);
     document.getElementById('reset').addEventListener('click', reset);
-    [segmentInput, plotPriceCoinsInput, coinsPerDollarInput, targetPlotsInput].forEach((input) => {
+    [segmentInput, coinsPerDollarInput, packageAdsInput, ...plotInputs].forEach((input) => {
       input.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') calculate();
       });
