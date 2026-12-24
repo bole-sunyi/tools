@@ -143,7 +143,7 @@
   <div class="page-wrap">
     <main>
       <h1>OOC 广告地块计算器</h1>
-      <p class="desc">输入当前地址所属区域、OOC 显示的单块地块金币数和账号的一刀金币数，计算本次广告对应的地块数量。</p>
+      <p class="desc">输入当前地址所属区域、OOC 弹窗提示看一次广告可获得的金币数和账号的一刀金币数，计算本次广告对应的地块数量。</p>
 
       <div class="calculator-grid">
         <div class="field">
@@ -156,9 +156,9 @@
         </div>
 
         <div class="field">
-          <label for="oocCoins">当前 OOC 弹出的金币数量</label>
+          <label for="oocCoins">当前 OOC 看广告可获得金币数</label>
           <input id="oocCoins" type="number" min="0.000001" step="any" inputmode="decimal" placeholder="例如 800">
-          <p class="field-tip">这里按当前单块地块的金币价格计算。</p>
+          <p class="field-tip">填写 OOC 弹窗上显示的“看一次广告可获得”金币数。</p>
         </div>
 
         <div class="field">
@@ -179,7 +179,7 @@
         <h2 id="resultTitle">计算结果</h2>
         <div class="result-main">
           <div class="result-card">
-            <span class="label">单块地块价格</span>
+            <span class="label">本次广告金额折算</span>
             <span id="unitPrice" class="value">-</span>
           </div>
           <div class="result-card">
@@ -197,8 +197,8 @@
         <ul>
           <li>前80%地址按2刀计算地块数量，向上取整，最少1块，最多5块。</li>
           <li>后20%地址按3刀计算地块数量，向上取整，最少1块，最多5块。</li>
-          <li>后20%地址的单块价格超过3刀时，按价格表计算完成1块需要看的广告次数。</li>
-          <li>本页面把“OOC弹出的金币数量”作为当前单块地块价格来换算。</li>
+          <li>后20%地址的单次广告金额超过3刀时，按价格表计算完成1块需要看的广告次数。</li>
+          <li>先把OOC看广告金币数除以账号1刀金币数，换算成刀，再按2刀或3刀规则计算。</li>
         </ul>
       </section>
     </main>
@@ -227,11 +227,11 @@
       });
     }
 
-    function adCountForExpensivePlot(price) {
-      if (price < 5) return 1;
-      if (price < 8) return 2;
-      if (price < 11) return 3;
-      if (price < 15) return 4;
+    function adCountForExpensivePlot(rewardInDollars) {
+      if (rewardInDollars < 5) return 1;
+      if (rewardInDollars < 8) return 2;
+      if (rewardInDollars < 11) return 3;
+      if (rewardInDollars < 15) return 4;
       return 5;
     }
 
@@ -246,7 +246,7 @@
       const coinsPerDollar = Number(coinsPerDollarInput.value);
 
       if (!Number.isFinite(oocCoins) || oocCoins <= 0) {
-        showError('请输入大于0的 OOC 金币数量。');
+        showError('请输入大于0的 OOC 看广告金币数量。');
         return;
       }
       if (!Number.isFinite(coinsPerDollar) || coinsPerDollar <= 0) {
@@ -254,21 +254,21 @@
         return;
       }
 
-      const price = oocCoins / coinsPerDollar;
+      const rewardInDollars = oocCoins / coinsPerDollar;
       const base = segmentInput.value === 'front' ? 2 : 3;
-      const rawPlots = base / price;
+      const rawPlots = base / rewardInDollars;
 
       errorBox.classList.add('hidden');
       resultBox.classList.remove('hidden');
       warning.classList.add('hidden');
-      unitPrice.textContent = `${formatNumber(price)} 刀`;
+      unitPrice.textContent = `${formatNumber(rewardInDollars)} 刀`;
       adCount.textContent = '';
 
       if (segmentInput.value === 'front') {
         const calculatedPlots = clamp(Math.ceil(rawPlots), 1, 5);
         plots.textContent = `${calculatedPlots} 块`;
         resultTitle.textContent = '前80%地址计算结果';
-        formula.innerHTML = `按 <strong>2 ÷ ${formatNumber(price)} = ${formatNumber(rawPlots)}</strong> 计算，向上取整并限制在1～5块。`;
+        formula.innerHTML = `按 <strong>2 ÷ ${formatNumber(rewardInDollars)} = ${formatNumber(rawPlots)}</strong> 计算，向上取整并限制在1～5块。`;
         return;
       }
 
@@ -276,14 +276,14 @@
         const calculatedPlots = clamp(Math.ceil(rawPlots), 1, 5);
         plots.textContent = `${calculatedPlots} 块`;
         resultTitle.textContent = '后20%地址计算结果';
-        formula.innerHTML = `按 <strong>3 ÷ ${formatNumber(price)} = ${formatNumber(rawPlots)}</strong> 计算，向上取整并限制在1～5块。`;
+        formula.innerHTML = `按 <strong>3 ÷ ${formatNumber(rewardInDollars)} = ${formatNumber(rawPlots)}</strong> 计算，向上取整并限制在1～5块。`;
         return;
       }
 
-      const requiredAds = adCountForExpensivePlot(price);
+      const requiredAds = adCountForExpensivePlot(rewardInDollars);
       plots.textContent = '1 块';
       resultTitle.textContent = '后20%地址计算结果';
-      formula.innerHTML = `单块价格 ${formatNumber(price)} 刀超过3刀，不能按“每次广告几块”计算，改用广告次数表。`;
+      formula.innerHTML = `本次广告金额折算为 ${formatNumber(rewardInDollars)} 刀，超过3刀，改用广告次数表。`;
       adCount.innerHTML = `完成1块地块需要看广告 <strong>${requiredAds} 次</strong>。`;
       warning.textContent = '这里的“1块”表示完成一次完整解锁。实际需要连续看上面显示的广告次数。';
       warning.classList.remove('hidden');
