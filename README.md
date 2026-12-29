@@ -13,6 +13,7 @@ https://bole-sunyi.github.io/tools/
 | 工具 | 路径 |
 | --- | --- |
 | 工具首页 | `/` |
+| CF 节日 Pass 奖励检查 | `/cf-pass-check/` |
 | 网店免单抽奖计算器 | `/webshop-lucky-chest/` |
 | 圣诞小游戏奖励计算器 | `/minigame-rewards/` |
 | 历史反馈风险提示 | `/risk-alert/` |

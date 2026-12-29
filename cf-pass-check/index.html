@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CF 节日 Pass 奖励检查</title>
+  <link rel="stylesheet" href="../assets/common.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <nav class="site-nav"><div class="site-nav-inner"><a class="site-brand" href="../">Tools</a></div></nav>
+  <div class="page-wrap"><main>
+    <h1>CF 节日 Pass 奖励检查</h1>
+    <p class="desc">按赛季末、RLVM 和实验分组核对游戏内奖励。配置和录屏在浏览器本地处理。</p>
+    <div class="fields">
+      <label>数值配置（JSON）<input id="config" type="file" accept=".json,application/json"></label>
+      <label>赛季末<input id="season" placeholder="例如：邮票赛季末"></label>
+      <label>RLVM<select id="tier"><option value="">请选择</option><option>0</option><option>1</option><option>2</option><option>3</option><option>超 R</option></select></label>
+      <label>奖励组<select id="group"><option value="">请选择</option><option>对照组</option><option>实验组</option></select></label>
+    </div>
+    <section aria-labelledby="video-title">
+      <h2 id="video-title">游戏录屏</h2>
+      <label>选择奖励展示视频<input id="upload" type="file" accept="video/*,.mp4,.mov,.webm"></label>
+      <video id="video" controls playsinline preload="metadata" hidden></video>
+      <div class="actions">
+        <button id="scan" type="button" disabled>扫描录屏文字</button>
+        <button id="stop" type="button" disabled>停止扫描</button>
+        <label class="interval">抽帧间隔（秒）<input id="interval" type="number" min="0.5" max="30" step="0.5" value="2"></label>
+      </div>
+      <p class="hint">OCR 按间隔抽帧识别中英文。同一行显示 Level 3 Free rare bag ×5 这类完整文字时自动初判。图标、快速滚动和缩写数量可暂停视频逐项核对。</p>
+      <details id="ocr" hidden><summary>抽帧识别记录</summary><div id="frames"></div></details>
+      <p id="notice" role="status"></p>
+    </section>
+    <section aria-labelledby="results-title">
+      <div class="actions"><h2 id="results-title">核对结果</h2><button id="export" type="button" disabled>导出 CSV</button></div>
+      <p id="counts" role="status">请导入配置并选择核对条件。</p>
+      <p id="instructions" class="hint" hidden>点「找片段」查看 OCR 候选，结合画面确认等级、轨道和奖励，再填实测数量。奖励类型不同请勾选「类型不符」。金币折算和 K/M/B 缩写请先统一到配置口径。</p>
+      <div class="table-wrap" id="table" hidden><table>
+        <thead><tr><th>等级</th><th>轨道</th><th>奖励 / 来源</th><th>预期数量</th><th>实测数量</th><th>视频证据</th><th>结论</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+    </section>
+  </main></div>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
